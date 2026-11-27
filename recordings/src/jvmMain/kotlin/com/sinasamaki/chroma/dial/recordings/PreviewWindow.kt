@@ -27,9 +27,15 @@ fun showPreviewWindow() {
         title = "ChromaDial Docs Recordings",
     ) {
         AnimPreview("hero") { Previewer(definition = { HeroAnimation() }) }
+        AnimPreview("hero_rings") { Previewer(definition = { HeroRingsAnimation() }) }
+        AnimPreview("fling") { Previewer(definition = { FlingAnimation() }) }
+        AnimPreview("preset_material") { Previewer(definition = { PresetMaterialAnimation() }) }
+        AnimPreview("preset_progress_gauge") { Previewer(definition = { PresetProgressGaugeAnimation() }) }
+        AnimPreview("preset_temperature") { Previewer(definition = { PresetTemperatureAnimation() }) }
         AnimPreview("intro_arc_config") { Previewer(definition = { IntroArcConfigAnimation() }) }
         AnimPreview("intro_multi_ring") { Previewer(definition = { IntroMultiRingAnimation() }) }
         AnimPreview("basics_full_circle") { Previewer(definition = { BasicFullCircleAnimation() }) }
+        AnimPreview("basics_loop") { Previewer(definition = { LoopAnimation() }) }
         AnimPreview("basics_semi_circle") { Previewer(definition = { BasicSemiCircleAnimation() }) }
         AnimPreview("basics_stepped") { Previewer(definition = { BasicSteppedAnimation() }) }
         AnimPreview("basics_multi_rotation") { Previewer(definition = { BasicMultiRotationAnimation() }) }

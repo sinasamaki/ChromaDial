@@ -7,7 +7,10 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 <div class="hero">
 	<!-- Dial Container - Inside hero for proper scoping -->
 	<div class="dial-container" id="dial-container">
-		<!-- SVG injected by JS -->
+		<div class="compose-clip">
+			<video class="hero-fallback" data-src="/hero_rings.webm" muted loop playsinline preload="none"></video>
+			<div class="compose-hero" data-chromadial="hero" data-fixed-size></div>
+		</div>
 	</div>
 
 	<!-- Hero Content -->
@@ -48,422 +51,117 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 </div>
 
 <script>
-	// Dial configuration
-	const DIAL_COUNT = 5;
-	const THUMB_RADIUS = 8;
+	// Live Compose for Web visuals (the hero and the home page cards). Nothing shows until a
+	// visual reports its first frame, then it fades in. If the browser has no WebAssembly (Skia
+	// needs it), the bundle fails to load, nothing is ready in time, or the bundle crashes (even
+	// after it reported ready), the visual's recording plays instead.
+	const READY_TIMEOUT_MS = 15000;
 
-	interface DialState {
-		angle: number;
-		direction: 1 | -1;
-		baseSpeed: number;
-		radius: number;
-		dragging: boolean;
-		hovered: boolean;
+	let crashed = false;
+
+	function wrapperOf(host: Element): HTMLElement | null {
+		return host.closest('.live-visual, .dial-container');
 	}
 
-	const dialStates: DialState[] = [];
-	let svg: SVGSVGElement | null = null;
-
-	// Calculate the angle bounds where the track is visible within viewport
-	function getAngleBounds(radius: number, viewportWidth: number): { minAngle: number; maxAngle: number } {
-		const centerX = viewportWidth / 2;
-		const ratio = centerX / radius;
-
-		if (ratio >= 1) {
-			// Full semicircle is visible
-			return { minAngle: -90, maxAngle: 90 };
-		} else {
-			// Only part of the arc is visible - calculate where track hits viewport edges
-			const maxAngle = Math.asin(ratio) * (180 / Math.PI);
-			return { minAngle: -maxAngle, maxAngle: maxAngle };
-		}
+	function liveWrappers(): HTMLElement[] {
+		return [...document.querySelectorAll('[data-chromadial]')]
+			.map(wrapperOf)
+			.filter((w): w is HTMLElement => w !== null);
 	}
 
-	// Smooth resize interpolation state
-	let targetDimensions = { width: 0, height: 0 };
-	let currentDimensions = { width: 0, height: 0 };
-	let resizeFrame: number | null = null;
-
-	function createDialGroup(
-		index: number,
-		centerX: number,
-		centerY: number,
-		radius: number,
-		initialAngle: number
-	): SVGGElement {
-		const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-		group.classList.add('dial-group');
-		group.dataset.index = String(index);
-		group.style.transformOrigin = `${centerX}px ${centerY}px`;
-		group.style.transform = `rotate(${initialAngle}deg)`;
-
-		// Full circle track
-		const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-		track.classList.add('dial-track');
-		track.setAttribute('cx', String(centerX));
-		track.setAttribute('cy', String(centerY));
-		track.setAttribute('r', String(radius));
-		track.setAttribute('fill', 'none');
-		track.setAttribute('stroke', '#84cc16');
-		track.setAttribute('stroke-opacity', '0.1');
-		track.setAttribute('stroke-width', '1.5');
-		group.appendChild(track);
-
-		// Invisible hit area (larger touch target)
-		const hitArea = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-		hitArea.classList.add('dial-hit-area');
-		hitArea.setAttribute('cx', String(centerX));
-		hitArea.setAttribute('cy', String(radius));
-		hitArea.setAttribute('r', String(THUMB_RADIUS * 2.5)); // Much larger hit area
-		hitArea.setAttribute('fill', 'transparent');
-		group.appendChild(hitArea);
-
-		// Visible thumb at radius distance below pivot (cy=0)
-		const thumb = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-		thumb.classList.add('dial-thumb');
-		thumb.setAttribute('cx', String(centerX));
-		thumb.setAttribute('cy', String(radius)); // radius below pivot
-		thumb.setAttribute('r', String(THUMB_RADIUS));
-		thumb.setAttribute('fill', '#0c0c0c');
-		thumb.setAttribute('stroke', '#84cc16');
-		thumb.setAttribute('stroke-width', '2');
-		group.appendChild(thumb);
-
-		return group;
-	}
-
-	function initDials() {
-		const container = document.getElementById('dial-container') as HTMLElement;
-		if (!container) return;
-
-		const heroElement = document.querySelector('.hero') as HTMLElement;
-		if (!heroElement) return;
-
-		// Get hero's offset from page top (accounts for nav bar, etc.)
-		const heroRect = heroElement.getBoundingClientRect();
-		const scrollTop = window.scrollY || document.documentElement.scrollTop;
-		const heroTopFromPage = heroRect.top + scrollTop;
-
-		// Position container to start at page top
-		container.style.top = `-${heroTopFromPage}px`;
-		container.style.height = `${heroElement.offsetHeight + heroTopFromPage}px`;
-
-		// Get or create SVG
-		svg = container.querySelector('svg');
-		if (!svg) {
-			svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-			svg.style.cssText = `
-				position: absolute;
-				top: 0;
-				left: 0;
-				width: 100%;
-				height: 100%;
-				overflow: visible;
-			`;
-			container.appendChild(svg);
-		}
-
-		// Clear existing content
-		svg.innerHTML = '';
-		dialStates.length = 0;
-
-		const viewportWidth = window.innerWidth;
-		const heroHeight = heroElement.offsetHeight;
-		const totalHeight = heroHeight + heroTopFromPage;
-
-		// Initialize dimensions for smooth resize
-		if (currentDimensions.width === 0) {
-			currentDimensions = { width: viewportWidth, height: totalHeight };
-			targetDimensions = { width: viewportWidth, height: totalHeight };
-		}
-
-		// Update SVG viewBox - extends from page top through hero
-		svg.setAttribute('viewBox', `0 0 ${viewportWidth} ${totalHeight}`);
-
-		const centerX = viewportWidth / 2;
-		const centerY = 0; // Pivot at absolute page top
-
-		// Calculate radii - max radius = hero height (measured from page top)
-		const maxRadius = heroHeight + heroTopFromPage;
-		const minRadius = maxRadius / 6;
-		const radiusStep = (maxRadius - minRadius) / (DIAL_COUNT - 1);
-
-		for (let i = 0; i < DIAL_COUNT; i++) {
-			const radius = maxRadius - i * radiusStep;
-
-			// Initialize dial state with random starting position within visible bounds
-			const bounds = getAngleBounds(radius, viewportWidth);
-			const startAngle = bounds.minAngle + Math.random() * (bounds.maxAngle - bounds.minAngle);
-			dialStates.push({
-				angle: startAngle,
-				direction: Math.random() > 0.5 ? 1 : -1,
-				baseSpeed: 0.5 + Math.random() * 0.3, // Linear speed (pixels per frame conceptually)
-				radius: radius,
-				dragging: false,
-				hovered: false,
-			});
-
-			// Create dial group with track and thumb
-			const group = createDialGroup(i, centerX, centerY, radius, startAngle);
-			svg.appendChild(group);
-
-			// Setup drag handlers
-			setupDragHandlers(group, i);
-		}
-	}
-
-	function updateDialRotation(index: number, angle: number) {
-		const group = document.querySelector(`.dial-group[data-index="${index}"]`) as SVGGElement;
-		if (group) {
-			group.style.transform = `rotate(${angle}deg)`;
-		}
-	}
-
-	function updateDialDimensions(width: number, height: number) {
-		if (!svg) return;
-
-		svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-
-		const centerX = width / 2;
-		const centerY = 0; // Pivot at page top
-		// height is total height from page top through hero bottom
-		const maxRadius = height;
-		const minRadius = height / 6;
-		const radiusStep = (maxRadius - minRadius) / (DIAL_COUNT - 1);
-
-		for (let i = 0; i < DIAL_COUNT; i++) {
-			const radius = maxRadius - i * radiusStep;
-			const group = document.querySelector(`.dial-group[data-index="${i}"]`) as SVGGElement;
-			if (!group) continue;
-
-			// Update radius in state for animation normalization
-			if (dialStates[i]) {
-				dialStates[i].radius = radius;
-			}
-
-			// Update transform origin - pivot at page top center
-			group.style.transformOrigin = `${centerX}px ${centerY}px`;
-
-			// Update track
-			const track = group.querySelector('.dial-track') as SVGCircleElement;
-			if (track) {
-				track.setAttribute('cx', String(centerX));
-				track.setAttribute('cy', String(centerY));
-				track.setAttribute('r', String(radius));
-			}
-
-			// Update thumb position (always at radius distance below center)
-			const thumb = group.querySelector('.dial-thumb') as SVGCircleElement;
-			if (thumb) {
-				thumb.setAttribute('cx', String(centerX));
-				thumb.setAttribute('cy', String(radius));
-			}
-
-			// Update hit area position
-			const hitArea = group.querySelector('.dial-hit-area') as SVGCircleElement;
-			if (hitArea) {
-				hitArea.setAttribute('cx', String(centerX));
-				hitArea.setAttribute('cy', String(radius));
-			}
-		}
-	}
-
-	function setupDragHandlers(group: SVGGElement, index: number) {
-		const thumb = group.querySelector('.dial-thumb') as SVGCircleElement;
-		const hitArea = group.querySelector('.dial-hit-area') as SVGCircleElement;
-		if (!thumb || !hitArea) return;
-
-		let isDragging = false;
-		let angleOffset = 0;
-
-		// Ensure touch-action is set inline for maximum compatibility
-		hitArea.style.touchAction = 'none';
-
-		const getAngleFromPoint = (clientX: number, clientY: number): number => {
-			const centerX = window.innerWidth / 2;
-			// Pivot at page top (y=0), in viewport coords that's -scrollY
-			const centerY = -(window.scrollY || document.documentElement.scrollTop);
-			const dx = clientX - centerX;
-			const dy = clientY - centerY;
-			return -Math.atan2(dx, dy) * (180 / Math.PI);
-		};
-
-		const startDrag = (clientX: number, clientY: number) => {
-			isDragging = true;
-			dialStates[index].dragging = true;
-			thumb.classList.add('dragging');
-			const cursorAngle = getAngleFromPoint(clientX, clientY);
-			angleOffset = dialStates[index].angle - cursorAngle;
-		};
-
-		const moveDrag = (clientX: number, clientY: number) => {
-			if (!isDragging) return;
-			const cursorAngle = getAngleFromPoint(clientX, clientY);
-			let newAngle = cursorAngle + angleOffset;
-
-			// Clamp to visible bounds
-			const bounds = getAngleBounds(dialStates[index].radius, window.innerWidth);
-			newAngle = Math.max(bounds.minAngle, Math.min(bounds.maxAngle, newAngle));
-
-			dialStates[index].angle = newAngle;
-			updateDialRotation(index, newAngle);
-		};
-
-		const endDrag = () => {
-			if (!isDragging) return;
-			isDragging = false;
-			dialStates[index].dragging = false;
-			thumb.classList.remove('dragging');
-		};
-
-		// Touch events for mobile (more reliable than pointer events on some devices)
-		hitArea.addEventListener('touchstart', (e: TouchEvent) => {
-			e.preventDefault();
-			e.stopPropagation();
-			const touch = e.touches[0];
-			startDrag(touch.clientX, touch.clientY);
-		}, { passive: false });
-
-		document.addEventListener('touchmove', (e: TouchEvent) => {
-			if (!isDragging) return;
-			e.preventDefault();
-			const touch = e.touches[0];
-			moveDrag(touch.clientX, touch.clientY);
-		}, { passive: false });
-
-		document.addEventListener('touchend', () => {
-			endDrag();
-		});
-
-		document.addEventListener('touchcancel', () => {
-			endDrag();
-		});
-
-		// Mouse events for desktop
-		hitArea.addEventListener('mousedown', (e: MouseEvent) => {
-			e.preventDefault();
-			e.stopPropagation();
-			startDrag(e.clientX, e.clientY);
-		});
-
-		document.addEventListener('mousemove', (e: MouseEvent) => {
-			if (!isDragging) return;
-			moveDrag(e.clientX, e.clientY);
-		});
-
-		document.addEventListener('mouseup', () => {
-			endDrag();
-		});
-
-		// Hover events for desktop - pause animation on hover
-		hitArea.addEventListener('mouseenter', () => {
-			dialStates[index].hovered = true;
-		});
-
-		hitArea.addEventListener('mouseleave', () => {
-			dialStates[index].hovered = false;
+	function markReady(name: string) {
+		if (crashed) return;
+		document.querySelectorAll(`[data-chromadial="${name}"]`).forEach((host) => {
+			const wrapper = wrapperOf(host);
+			if (!wrapper) return;
+			wrapper.classList.remove('live-failed');
+			wrapper.classList.add('live-ready');
+			wrapper.querySelector('video')?.pause();
 		});
 	}
 
-	function animate() {
-		const viewportWidth = window.innerWidth;
-
-		for (let i = 0; i < DIAL_COUNT; i++) {
-			const state = dialStates[i];
-
-			// Skip animation if hovered or currently dragging
-			if (state.hovered || state.dragging) continue;
-
-			// Get current angle bounds based on viewport and radius
-			const bounds = getAngleBounds(state.radius, viewportWidth);
-
-			// Normalize angular speed by radius for consistent linear thumb speed
-			// angularSpeed = linearSpeed / radius (converted to degrees)
-			const angularSpeed = (state.baseSpeed / state.radius) * (180 / Math.PI);
-			state.angle += state.direction * angularSpeed;
-
-			// Bounce at boundaries to keep thumb within visible viewport
-			if (state.angle >= bounds.maxAngle) {
-				state.angle = bounds.maxAngle;
-				state.direction = -1;
-			}
-			if (state.angle <= bounds.minAngle) {
-				state.angle = bounds.minAngle;
-				state.direction = 1;
-			}
-
-			updateDialRotation(i, state.angle);
-		}
-
-		requestAnimationFrame(animate);
+	function markFailed(wrapper: HTMLElement, evenIfReady = false) {
+		if (wrapper.classList.contains('live-failed')) return;
+		if (wrapper.classList.contains('live-ready') && !evenIfReady) return;
+		wrapper.classList.remove('live-ready');
+		wrapper.classList.add('live-failed');
+		const video = wrapper.querySelector('video[data-src]') as HTMLVideoElement | null;
+		if (!video) return;
+		video.src = video.dataset.src ?? '';
+		video.play().catch(() => {});
 	}
 
-	function handleResize() {
-		const heroElement = document.querySelector('.hero') as HTMLElement;
-		if (!heroElement) return;
-
-		const heroRect = heroElement.getBoundingClientRect();
-		const scrollTop = window.scrollY || document.documentElement.scrollTop;
-		const heroTopFromPage = heroRect.top + scrollTop;
-		const totalHeight = heroElement.offsetHeight + heroTopFromPage;
-
-		// Update container positioning
-		const container = document.getElementById('dial-container') as HTMLElement;
-		if (container) {
-			container.style.top = `-${heroTopFromPage}px`;
-			container.style.height = `${totalHeight}px`;
-		}
-
-		targetDimensions = { width: window.innerWidth, height: totalHeight };
-
-		if (!resizeFrame) {
-			smoothResize();
-		}
+	function failAll() {
+		liveWrappers().forEach((w) => markFailed(w));
 	}
 
-	function smoothResize() {
-		const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+	// All visuals share one Compose runtime, so an uncaught exception from it means every
+	// canvas is likely broken (the old Kotlin/Wasm build threw from Skia on each frame in
+	// Safari 27.2 and left them white).
+	// Swap them all to their recordings and take the canvases out so the runtime stops drawing.
+	function onBundleCrash() {
+		if (crashed) return;
+		crashed = true;
+		liveWrappers().forEach((w) => markFailed(w, true));
+		document.querySelectorAll('[data-chromadial]').forEach((host) => host.replaceChildren());
+	}
 
-		currentDimensions.width = lerp(currentDimensions.width, targetDimensions.width, 0.15);
-		currentDimensions.height = lerp(currentDimensions.height, targetDimensions.height, 0.15);
+	function isBundleError(e: ErrorEvent): boolean {
+		const WasmException = (WebAssembly as any)?.Exception;
+		if (WasmException && e.error instanceof WasmException) return true;
+		return /\/web\/|wasm/.test(`${e.filename ?? ''} ${e.message ?? ''}`);
+	}
 
-		updateDialDimensions(currentDimensions.width, currentDimensions.height);
+	function supportsWebAssembly(): boolean {
+		return typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function';
+	}
 
-		const widthDiff = Math.abs(currentDimensions.width - targetDimensions.width);
-		const heightDiff = Math.abs(currentDimensions.height - targetDimensions.height);
+	function loadLiveVisuals() {
+		if (!supportsWebAssembly()) return failAll();
+		const script = document.createElement('script');
+		script.src = '/web/chromadial-web.js';
+		script.async = true;
+		script.onerror = failAll;
+		window.addEventListener('error', (e) => { if (isBundleError(e)) onBundleCrash(); });
+		document.body.appendChild(script);
+		setTimeout(failAll, READY_TIMEOUT_MS);
+	}
 
-		if (widthDiff > 0.5 || heightDiff > 0.5) {
-			resizeFrame = requestAnimationFrame(smoothResize);
-		} else {
-			resizeFrame = null;
-			// Snap to final dimensions
-			currentDimensions = { ...targetDimensions };
-			updateDialDimensions(targetDimensions.width, targetDimensions.height);
+	window.addEventListener('chromadial-ready', (e: Event) => markReady((e as CustomEvent).detail));
+
+	// The hero's rings pivot at the very top of the page and span the full viewport width.
+	// Compose for Web on WebKit stops drawing shapes for good after a burst of window resize
+	// events, so the host gets one fixed size, as big as the screen, and data-fixed-size tells
+	// the web module to keep Compose off window resize events. Only the clip follows the
+	// viewport; the hero reads the clip's size itself.
+	function layoutHero() {
+		const hero = document.querySelector('.hero') as HTMLElement | null;
+		const container = document.getElementById('dial-container');
+		const clip = container?.querySelector('.compose-clip') as HTMLElement | null;
+		const host = container?.querySelector('.compose-hero') as HTMLElement | null;
+		if (!hero || !container || !clip || !host) return;
+		const heroTop = hero.getBoundingClientRect().top + window.scrollY;
+		container.style.top = `-${heroTop}px`;
+		container.style.height = `${hero.offsetHeight + heroTop}px`;
+		clip.style.left = `${-container.getBoundingClientRect().left}px`;
+		clip.style.width = `${document.documentElement.clientWidth}px`;
+		if (!host.dataset.sized) {
+			host.dataset.sized = '1';
+			const side = Math.max(screen.width, screen.height, window.innerWidth, window.innerHeight);
+			host.style.width = `${side}px`;
+			host.style.height = `${side}px`;
 		}
 	}
 
-	let animationStarted = false;
+	layoutHero();
+	window.addEventListener('resize', layoutHero);
 
-	function startAnimation() {
-		if (animationStarted) return;
-		animationStarted = true;
-		animate();
-	}
-
-	// Initialize on load
-	document.addEventListener('DOMContentLoaded', () => {
-		initDials();
-		startAnimation();
-	});
-
-	// Also initialize immediately if DOM is already loaded
-	if (document.readyState !== 'loading') {
-		initDials();
-		startAnimation();
-	}
-
-	// Handle resize
-	window.addEventListener('resize', handleResize);
+	const scheduleLoad = () => {
+		const idle = (window as any).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));
+		idle(loadLiveVisuals);
+	};
+	if (document.readyState === 'complete') scheduleLoad();
+	else window.addEventListener('load', scheduleLoad, { once: true });
 </script>
 
 <style>
@@ -474,7 +172,7 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 		justify-content: center;
 		min-height: 70vh;
 		padding: 4rem 1rem;
-		overflow: visible; /* Allow dials to extend beyond */
+		overflow: visible;
 	}
 
 	/* Dial Container - Absolute positioned, scrolls with page */
@@ -489,43 +187,43 @@ const { title = data.title, tagline, actions = [] } = data.hero || {};
 		pointer-events: none;
 	}
 
-	/* Dial groups - no pointer events on the group itself */
-	:global(.dial-group) {
-		pointer-events: none;
+	.compose-clip {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		width: 100%;
+		overflow: hidden;
+		touch-action: pan-y;
 	}
 
-	/* Hit area - larger invisible touch target */
-	:global(.dial-hit-area) {
+	.compose-hero,
+	.hero-fallback {
+		position: absolute;
+		top: 0;
+		left: 0;
+		opacity: 0;
+		transition: opacity 0.8s ease;
+	}
+
+	.compose-hero {
+		touch-action: pan-y;
+	}
+
+	.hero-fallback {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: top center;
+	}
+
+	.dial-container.live-ready .compose-clip {
 		pointer-events: auto;
-		cursor: grab;
-		touch-action: none;
 	}
 
-	:global(.dial-hit-area:active) {
-		cursor: grabbing;
-	}
-
-	/* Thumb visual styling */
-	:global(.dial-thumb) {
-		pointer-events: none; /* Hit area handles events */
-		transition:
-			fill 0.2s ease,
-			stroke-width 0.2s ease,
-			r 0.15s ease;
-	}
-
-	/* Hover effect - triggered via hit area hover */
-	:global(.dial-hit-area:hover + .dial-thumb),
-	:global(.dial-hit-area:hover ~ .dial-thumb) {
-		fill: #a3e635;
-		stroke-width: 2.5;
-		r: 9;
-	}
-
-	:global(.dial-thumb.dragging) {
-		fill: #a3e635;
-		stroke-width: 3;
-		r: 10;
+	.dial-container.live-ready .compose-hero,
+	.dial-container.live-failed .hero-fallback {
+		opacity: 1;
 	}
 
 	/* Hero Content - allow drag through empty space */

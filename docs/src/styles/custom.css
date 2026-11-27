@@ -140,6 +140,55 @@ tr:nth-child(even) {
 	border: none !important;
 }
 
+.bento-grid > .bento-card > .live-visual {
+	position: relative !important;
+	overflow: hidden !important;
+	border-radius: 0 !important;
+}
+
+/* Recording shown only when the live visual fails (see Hero.astro). */
+.bento-grid .live-visual > video.bento-video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	margin: 0;
+	border: none;
+	border-radius: 0;
+	opacity: 0;
+	transition: opacity 0.8s ease;
+}
+
+/* Live Compose visual: a fixed-size host (never resized, see web/Main.kt) clipped to the card. */
+.live-visual > .live-clip {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	opacity: 0;
+	pointer-events: none;
+	touch-action: pan-y;
+	transition: opacity 0.8s ease;
+}
+
+.live-visual .live-host {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 800px;
+	height: 800px;
+	touch-action: pan-y;
+}
+
+.live-visual.live-ready > .live-clip {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.bento-grid .live-visual.live-failed > video.bento-video {
+	opacity: 1;
+}
+
 .bento-grid > .bento-card > .bento-content {
 	padding: var(--bento-padding) !important;
 	background: transparent !important;

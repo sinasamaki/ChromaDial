@@ -21,6 +21,8 @@ Dial(
 )
 ```
 
+A full circle still has a start and an end: drag past 360° and the thumb stops with an overshoot. To let it wrap around instead, pass `loop = true`. See [Loop](/components/loop/).
+
 ## Semi-Circle
 
 <video src="/basics_semi_circle.webm" autoplay loop muted playsinline></video>

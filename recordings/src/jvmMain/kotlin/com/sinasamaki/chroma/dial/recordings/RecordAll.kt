@@ -29,6 +29,12 @@ private val allAnimations: List<AnimationDefinition>
         DialColorsAnimation(),
         InputInteractionAnimation(),
         LayoutGaugeAnimation(),
+        FlingAnimation(),
+        LoopAnimation(),
+        HeroRingsAnimation(),
+        PresetMaterialAnimation(),
+        PresetProgressGaugeAnimation(),
+        PresetTemperatureAnimation(),
     )
 
 // When [filter] is non-empty, only animations whose name is in the set are recorded.

@@ -18,6 +18,7 @@ open class AnimationDefinition {
     open val fps: Int get() = 60
     open val width: Int get() = 400
     open val height: Int get() = 400
+    open val density: Float get() = 2f
 
     val frameCount get() = (durationMs * fps / 1000).toInt()
     val frameMs get() = 1000L / fps
@@ -64,7 +65,7 @@ internal fun runFrameLoop(definition: AnimationDefinition, onFrame: (index: Int,
     val scene = ImageComposeScene(
         width = definition.width,
         height = definition.height,
-        density = Density(2f),
+        density = Density(definition.density),
         content = { definition.Content() },
     )
 

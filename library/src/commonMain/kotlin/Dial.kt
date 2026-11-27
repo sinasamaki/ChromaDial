@@ -1,10 +1,15 @@
 package com.sinasamaki.chroma.dial
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationEndReason
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
@@ -42,6 +47,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker1D
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -86,6 +92,37 @@ public data class DialLayout(
     }
 }
 
+/**
+ * Lets the dial keep turning after a quick release, slowing down until it stops.
+ *
+ * The fling starts from the angular velocity of the drag at release, in degrees per second.
+ * If it reaches either end of the sweep while still moving, the remaining velocity is carried
+ * into the overshoot, so a faster fling pushes further past the end before springing back.
+ *
+ * @param decay How the velocity decays over time. A higher friction stops the dial sooner.
+ * @param velocityThreshold Minimum release speed in degrees per second that starts a fling.
+ * Slower releases settle immediately, as without a fling.
+ */
+@Immutable
+public class DialFling(
+    public val decay: DecayAnimationSpec<Float> = exponentialDecay(),
+    public val velocityThreshold: Float = 90f,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is DialFling && decay == other.decay && velocityThreshold == other.velocityThreshold
+
+    override fun hashCode(): Int = 31 * decay.hashCode() + velocityThreshold.hashCode()
+
+    public companion object {
+        /** A fling with the default exponential decay. */
+        public val Default: DialFling = DialFling()
+
+        /** A fling with [exponentialDecay] at the given [friction]. Higher values stop sooner. */
+        public fun friction(friction: Float, velocityThreshold: Float = 90f): DialFling =
+            DialFling(exponentialDecay(frictionMultiplier = friction), velocityThreshold)
+    }
+}
+
 @Stable
 public class DialState(
     initialDegree: Float = 0f,
@@ -96,6 +133,9 @@ public class DialState(
     private var centerState by mutableStateOf(Offset.Zero)
     private var thumbSizeState by mutableFloatStateOf(0f)
     internal val overshootAnimatable = Animatable(0f)
+    private val flingAnimatable = Animatable(initialDegree)
+    private val mutatorMutex = MutatorMutex()
+    private var isFlingingState by mutableStateOf(false)
 
     private var sweepDegreesState by mutableFloatStateOf(360f)
     private var startDegreesState by mutableFloatStateOf(0f)
@@ -104,6 +144,7 @@ public class DialState(
     private var valueRangeState by mutableStateOf<ClosedFloatingPointRange<Float>>(0f..1f)
     private var clockwiseState by mutableStateOf(true)
     private var enabledState by mutableStateOf(true)
+    private var loopState by mutableStateOf(false)
 
     /** Total arc sweep in degrees. Set by the [Dial] composable. */
     public var sweepDegrees: Float
@@ -142,6 +183,36 @@ public class DialState(
     public var enabled: Boolean
         get() = enabledState
         internal set(value) { enabledState = value }
+
+    /**
+     * When true, the dial wraps around instead of stopping at the ends: turning past the end of
+     * the sweep continues from the start and vice versa, with no overshoot. [degree] stays in
+     * `0f until sweepDegrees`, and the end of the range counts as the same snap point as the start.
+     * Meant for sweeps whose start and end look the same (360° or a whole number of turns).
+     * Set by the [Dial] composable.
+     */
+    public var loop: Boolean
+        get() = loopState
+        internal set(value) { loopState = value }
+
+    private val isLooping: Boolean
+        get() = loopState && sweepDegreesState > 0f
+
+    /** Wraps [value] into `0f until sweepDegrees`. */
+    internal fun wrap(value: Float): Float {
+        val sweep = sweepDegreesState
+        if (sweep <= 0f) return 0f
+        val wrapped = value % sweep
+        return if (wrapped < 0f) wrapped + sweep else if (wrapped >= sweep) 0f else wrapped
+    }
+
+    /** Momentum applied after a quick release, or null for none. Set by the [Dial] composable. */
+    public var fling: DialFling? = null
+        internal set
+
+    /** True while the dial is still turning from a fling after the user let go. */
+    public val isFlinging: Boolean
+        get() = isFlingingState
 
     /** Called when the user finishes dragging. Set by the [Dial] composable. */
     public var onDegreeChangeFinished: (() -> Unit)? = null
@@ -182,6 +253,13 @@ public class DialState(
         get() = thumbSizeState
 
     public fun calculateSnappedValue(value: Float): Float {
+        if (isLooping) {
+            val wrapped = wrap(value)
+            if (interval == 0f) return wrapped
+            val regularSnap = (wrapped / interval).roundToInt() * interval
+            // The end of the sweep is the start again, so it snaps to 0 like any other detent.
+            return if (sweepDegrees - wrapped < abs(wrapped - regularSnap)) 0f else wrap(regularSnap)
+        }
         if (interval == 0f) return value.coerceIn(degreeRange)
 
         val coercedValue = value.coerceIn(degreeRange)
@@ -250,7 +328,9 @@ public class DialState(
         enabled: Boolean,
         overshootDecay: Float,
         overshootAnimationSpec: AnimationSpec<Float>,
+        fling: DialFling?,
         onDegreeChangeFinished: (() -> Unit)?,
+        loop: Boolean = false,
     ) {
         this.startDegrees = startDegrees
         this.sweepDegrees = sweepDegrees
@@ -261,25 +341,113 @@ public class DialState(
         this.enabled = enabled
         this.overshootDecay = overshootDecay
         this.overshootAnimationSpec = overshootAnimationSpec
+        this.fling = fling
         this.onDegreeChangeFinished = onDegreeChangeFinished
-        if (degree > sweepDegrees) degree = sweepDegrees
+        this.loop = loop
+        if (isLooping) {
+            if (degree < 0f || degree >= sweepDegrees) degree = wrap(degree)
+        } else if (degree > sweepDegrees) {
+            degree = sweepDegrees
+        }
     }
 
     /**
      * Animates [degree] to [targetDegree] using [animationSpec].
+     * When [loop] is on, it takes the shorter way around, crossing the seam if that is closer.
      * Must be called from a coroutine scope.
      */
     public suspend fun animateTo(
         targetDegree: Float,
         animationSpec: AnimationSpec<Float> = spring(),
     ) {
-        _degreeAnimatable.snapTo(degreeState)
-        _degreeAnimatable.animateTo(
-            targetValue = targetDegree.coerceIn(degreeRange),
-            animationSpec = animationSpec,
-        ) {
-            degreeState = value
-            onValueChange(value)
+        mutatorMutex.mutate {
+            val looping = isLooping
+            val target = if (looping) {
+                val sweep = sweepDegrees
+                var diff = wrap(targetDegree) - degreeState
+                if (diff > sweep / 2f) diff -= sweep
+                if (diff < -sweep / 2f) diff += sweep
+                degreeState + diff
+            } else {
+                targetDegree.coerceIn(degreeRange)
+            }
+            _degreeAnimatable.snapTo(degreeState)
+            _degreeAnimatable.animateTo(
+                targetValue = target,
+                animationSpec = animationSpec,
+            ) {
+                val next = if (looping) wrap(value) else value
+                degreeState = next
+                onValueChange(next)
+            }
+        }
+    }
+
+    internal suspend fun stopFling() {
+        mutatorMutex.mutate(MutatePriority.UserInput) {}
+    }
+
+    /**
+     * Settles the dial after the user lets go at [releaseDegree] (unclamped, so it may be past
+     * either end) moving at [velocity] degrees per second in the dial's own direction.
+     * Returns true if it ran to completion, false if a new drag or [animateTo] interrupted it.
+     */
+    internal suspend fun release(releaseDegree: Float, velocity: Float): Boolean {
+        val spec = fling
+        val range = degreeRange
+        val flings = spec != null && abs(velocity) >= spec.velocityThreshold
+        val looping = isLooping
+        return try {
+            mutatorMutex.mutate {
+                when {
+                    looping && flings -> {
+                        isFlingingState = true
+                        try {
+                            overshootAnimatable.snapTo(0f)
+                            flingAnimatable.updateBounds(null, null)
+                            flingAnimatable.snapTo(releaseDegree)
+                            flingAnimatable.animateDecay(velocity, spec!!.decay) {
+                                val snapped = calculateSnappedValue(value)
+                                if (snapped != degree) onValueChange(snapped)
+                            }
+                        } finally {
+                            isFlingingState = false
+                        }
+                    }
+                    looping -> overshootAnimatable.snapTo(0f)
+                    !flings || releaseDegree !in range -> overshootAnimatable.animateTo(
+                        targetValue = 0f,
+                        animationSpec = overshootAnimationSpec,
+                        initialVelocity = if (flings) velocity else 0f,
+                    )
+                    else -> {
+                        isFlingingState = true
+                        try {
+                            overshootAnimatable.snapTo(0f)
+                            flingAnimatable.updateBounds(null, null)
+                            flingAnimatable.snapTo(releaseDegree)
+                            flingAnimatable.updateBounds(range.start, range.endInclusive)
+                            val result = flingAnimatable.animateDecay(velocity, spec!!.decay) {
+                                val snapped = calculateSnappedValue(value)
+                                if (snapped != degree) onValueChange(snapped)
+                            }
+                            if (result.endReason == AnimationEndReason.BoundReached) {
+                                isFlingingState = false
+                                overshootAnimatable.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = overshootAnimationSpec,
+                                    initialVelocity = result.endState.velocity,
+                                )
+                            }
+                        } finally {
+                            isFlingingState = false
+                        }
+                    }
+                }
+            }
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            false
         }
     }
 }
@@ -321,6 +489,8 @@ public fun Dial(
     enabled: Boolean = true,
     overshootDecay: Float = 0.5f,
     overshootAnimationSpec: AnimationSpec<Float> = spring(),
+    fling: DialFling? = null,
+    loop: Boolean = false,
     colors: DialColors = DialColors.default(),
 ) {
     Dial(
@@ -339,6 +509,8 @@ public fun Dial(
         enabled = enabled,
         overshootDecay = overshootDecay,
         overshootAnimationSpec = overshootAnimationSpec,
+        fling = fling,
+        loop = loop,
         thumb = { state -> DefaultDialThumb(state, colors) },
         track = { state -> DefaultDialTrack(state, colors) }
     )
@@ -364,6 +536,8 @@ public fun Dial(
     enabled: Boolean = true,
     overshootDecay: Float = 0.5f,
     overshootAnimationSpec: AnimationSpec<Float> = spring(),
+    fling: DialFling? = null,
+    loop: Boolean = false,
     thumb: @Composable (DialState) -> Unit,
     track: @UiComposable @Composable (DialState) -> Unit,
 ) {
@@ -379,11 +553,13 @@ public fun Dial(
         enabled = enabled,
         overshootDecay = overshootDecay,
         overshootAnimationSpec = overshootAnimationSpec,
+        fling = fling,
         onDegreeChangeFinished = onDegreeChangeFinished,
+        loop = loop,
     )
     // Controlled mode: the caller owns `degree`. Drag only reports; the parent drives state.degree.
     state.onValueChange = onDegreeChange
-    val clampedDegree = degree.coerceIn(state.degreeRange)
+    val clampedDegree = if (loop && sweepDegrees > 0f) state.wrap(degree) else degree.coerceIn(state.degreeRange)
     state.degree = clampedDegree
     SideEffect {
         if (clampedDegree != degree) onDegreeChange(clampedDegree)
@@ -420,6 +596,8 @@ public fun Dial(
     enabled: Boolean = true,
     overshootDecay: Float = 0.5f,
     overshootAnimationSpec: AnimationSpec<Float> = spring(),
+    fling: DialFling? = null,
+    loop: Boolean = false,
     onDegreeChange: ((Float) -> Unit)? = null,
     onDegreeChangeFinished: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -438,6 +616,8 @@ public fun Dial(
         enabled = enabled,
         overshootDecay = overshootDecay,
         overshootAnimationSpec = overshootAnimationSpec,
+        fling = fling,
+        loop = loop,
         onDegreeChange = onDegreeChange,
         onDegreeChangeFinished = onDegreeChangeFinished,
         interactionSource = interactionSource,
@@ -465,6 +645,8 @@ public fun Dial(
     enabled: Boolean = true,
     overshootDecay: Float = 0.5f,
     overshootAnimationSpec: AnimationSpec<Float> = spring(),
+    fling: DialFling? = null,
+    loop: Boolean = false,
     onDegreeChange: ((Float) -> Unit)? = null,
     onDegreeChangeFinished: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -482,7 +664,9 @@ public fun Dial(
         enabled = enabled,
         overshootDecay = overshootDecay,
         overshootAnimationSpec = overshootAnimationSpec,
+        fling = fling,
         onDegreeChangeFinished = onDegreeChangeFinished,
+        loop = loop,
     )
     // Hoisted mode: the state owns `degree`. Drag writes it directly; onDegreeChange just notifies.
     state.onValueChange = { newDegree ->
@@ -608,9 +792,15 @@ private fun DialImpl(
                                     var previousAngle by mutableStateOf(0f)
                                     var dragOffset by mutableStateOf(Offset.Zero)
                                     var dragInteraction: Interaction? = null
+                                    // Unwrapped total turn, so looping never shows the tracker a jump.
+                                    var trackedAngle = 0f
+                                    val velocityTracker = VelocityTracker1D(isDataDifferential = false)
                                     detectDragGestures(
                                         onDragStart = { offset ->
+                                            scope.launch { state.stopFling() }
+                                            velocityTracker.resetTracking()
                                             draggingAngle = state.degree
+                                            trackedAngle = draggingAngle
                                             dragOffset = offset + thumbPosition
                                             previousAngle = calculateAngle(dragOffset)
                                             val interaction = DragInteraction.Start()
@@ -630,8 +820,16 @@ private fun DialImpl(
                                             if (!state.clockwise) delta = -delta
 
                                             draggingAngle += delta
+                                            trackedAngle += delta
+                                            velocityTracker.addDataPoint(change.uptimeMillis, trackedAngle)
 
-                                            if (draggingAngle in state.degreeRange) {
+                                            if (state.loop && state.sweepDegrees > 0f) {
+                                                draggingAngle = state.wrap(draggingAngle)
+                                                val newValue = state.calculateSnappedValue(draggingAngle)
+                                                if (newValue != state.degree) {
+                                                    state.onValueChange(newValue)
+                                                }
+                                            } else if (draggingAngle in state.degreeRange) {
                                                 scope.launch { state.overshootAnimatable.snapTo(0f) }
                                                 val newValue = state.calculateSnappedValue(draggingAngle)
                                                 if (newValue != state.degree) {
@@ -655,14 +853,23 @@ private fun DialImpl(
                                             previousAngle = dragAngle
                                         },
                                         onDragEnd = {
-                                            draggingAngle = state.degree
-                                            scope.launch {
-                                                state.overshootAnimatable.animateTo(
-                                                    0f,
-                                                    state.overshootAnimationSpec
-                                                )
+                                            val releaseDegree = draggingAngle
+                                            val velocity = if (state.fling != null) {
+                                                velocityTracker.calculateVelocity()
+                                            } else {
+                                                0f
                                             }
-                                            state.onDegreeChangeFinished?.invoke()
+                                            draggingAngle = state.degree
+                                            val flingSpec = state.fling
+                                            val settlesLater = flingSpec != null &&
+                                                    abs(velocity) >= flingSpec.velocityThreshold
+                                            scope.launch {
+                                                val completed = state.release(releaseDegree, velocity)
+                                                if (settlesLater && completed) {
+                                                    state.onDegreeChangeFinished?.invoke()
+                                                }
+                                            }
+                                            if (!settlesLater) state.onDegreeChangeFinished?.invoke()
                                             (dragInteraction as? DragInteraction.Start)?.let {
                                                 scope.launch {
                                                     interactionSource.emit(

@@ -64,6 +64,12 @@ The range that `mappedValue` maps to. Use this to get values in a custom domain 
 
 When `false`, the dial rotates counterclockwise.
 
+### loop
+**Type:** `Boolean` (read-only, set by Dial)
+**Default:** `false`
+
+When `true`, the dial wraps around instead of stopping at the ends. Turning past the end of the sweep carries on from the start, and back, with no overshoot. `degree` stays in `0 until sweepDegrees`. Use it when the start and end look the same, like 360° or a whole number of turns. See [Loop](/components/loop/).
+
 ### onDegreeChangeFinished
 **Type:** `(() -> Unit)?` (read-only, set by Dial)
 
@@ -204,7 +210,7 @@ suspend fun animateTo(
 )
 ```
 
-Animates `degree` to `targetDegree`. Must be called from a coroutine scope. The target is clamped to `degreeRange`.
+Animates `degree` to `targetDegree`. Must be called from a coroutine scope. The target is clamped to `degreeRange`. With `loop`, the target is wrapped into the range instead, and the dial takes the shorter way around, crossing the seam if that is closer.
 
 ```kotlin
 val scope = rememberCoroutineScope()
@@ -224,6 +230,7 @@ Returns the nearest snap position for a given degree value. Used internally by t
 - If `interval == 0f`, returns the value clamped to the range (no snapping)
 - Otherwise, returns the nearest snap position based on the interval
 - The end of the range is always a valid snap point
+- With `loop`, the value is wrapped first, and the end of the range snaps to `0f` (they are the same point)
 
 ## Callbacks
 
