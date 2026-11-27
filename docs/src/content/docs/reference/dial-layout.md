@@ -3,9 +3,7 @@ title: DialLayout
 description: Control how the dial's radius and center are derived from the available space.
 ---
 
-`DialLayout` decides **how big** the dial is and **where its center sits** inside the space the
-composable is given. Pass it to any `Dial` overload via the `layout` parameter, or read it back from
-[`DialState.layout`](/reference/dial-state/).
+`DialLayout` decides how big the dial is and where its center sits inside the space it's given. Pass it to any `Dial` as `layout`, or read it back from [`DialState.layout`](/reference/dial-state/).
 
 ```kotlin
 Dial(
@@ -28,16 +26,15 @@ data class DialLayout(
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `radiusMode` | `RadiusMode.WIDTH` | Which dimension the radius is measured against — see [RadiusMode](/reference/radius-mode/) |
-| `radiusFraction` | `0.5f` | Radius as a fraction of that dimension. `0.5` = half (touches the edge); smaller values leave breathing room for ticks or labels |
+| `radiusMode` | `RadiusMode.WIDTH` | Which side the radius is measured against. See [RadiusMode](/reference/radius-mode/) |
+| `radiusFraction` | `0.5f` | Radius as a fraction of that side. `0.5` reaches the edges; less leaves room for ticks or labels |
 | `center` | `Offset(0.5f, 0.5f)` | Center of the dial as a fraction of `(width, height)`. `(0.5, 0.5)` is the middle; `(0.5, 1.0)` sits on the bottom edge |
 
-The radius in pixels works out to `radiusFraction × (width or height)`, and is exposed as
-[`DialState.radius`](/reference/dial-state/). The pixel center is exposed as `DialState.center`.
+The radius in pixels is `radiusFraction × width` (or height), and you can read it as [`DialState.radius`](/reference/dial-state/). The center in pixels is `DialState.center`.
 
 ## Factory helpers
 
-For the two common cases you don't need the full constructor:
+Two shortcuts cover most cases:
 
 ```kotlin
 DialLayout.width(fraction = 0.5f, center = Offset(0.5f, 0.5f))   // radius from width
@@ -48,21 +45,20 @@ DialLayout.height(fraction = 0.5f, center = Offset(0.5f, 0.5f))  // radius from 
 
 ### Full circle (default)
 
-A square dial fills its bounds with a centered circle — nothing to configure.
+In a square box the default layout already gives a centered circle that fills it.
 
 ```kotlin
 Dial(
     degree = degree,
     onDegreeChange = { degree = it },
     modifier = Modifier.size(200.dp),
-    // layout = DialLayout()  ← the default
+    // layout = DialLayout() is the default
 )
 ```
 
 ### Horizontal semi-circle
 
-For a half-arc in a wide, short box, measure the radius from the height so the arc stays flush with
-the top and bottom edges instead of overflowing.
+For a half circle in a wide, short box, measure the radius from the height. Measured from the width, the arc would spill out of the box.
 
 ```kotlin
 Dial(
@@ -79,8 +75,7 @@ Dial(
 
 <video src="/layout_gauge.webm" autoplay loop muted playsinline></video>
 
-To pin the flat edge of a gauge to the bottom, drop the center onto the bottom edge and let the
-radius fill the **whole** height (`radiusFraction = 1f`):
+To sit a gauge on the bottom edge, move the center onto that edge and let the radius fill the whole height, with `radiusFraction = 1f`:
 
 ```kotlin
 Dial(
@@ -99,8 +94,7 @@ Dial(
 
 ### Leaving room for ticks or labels
 
-When you draw ticks or text outside the track, shrink the radius so they don't clip against the
-edges:
+When you draw ticks or text outside the track, shrink the radius so they don't get cut off at the edges:
 
 ```kotlin
 layout = DialLayout.width(fraction = 0.4f)   // arc occupies the inner 80% of the box
@@ -108,6 +102,5 @@ layout = DialLayout.width(fraction = 0.4f)   // arc occupies the inner 80% of th
 
 ## See also
 
-- [RadiusMode](/reference/radius-mode/) — the `WIDTH` / `HEIGHT` enum used by `radiusMode`
-- [DialState](/reference/dial-state/) — exposes the resolved `radius` and `center` in pixels
-- [Common Patterns](/components/common-patterns/) — semi-circle and multi-rotation layouts in context
+- [RadiusMode](/reference/radius-mode/), the `WIDTH` and `HEIGHT` options for `radiusMode`
+- [Common Patterns](/components/common-patterns/), with these layouts in context

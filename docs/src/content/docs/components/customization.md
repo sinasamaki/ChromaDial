@@ -3,7 +3,7 @@ title: Custom Thumb & Track
 description: Build fully custom thumb and track composables for complete visual control.
 ---
 
-When `DialColors` isn't enough, the `Dial` composable accepts `thumb` and `track` slots — regular `@Composable` lambdas that replace the defaults entirely. Both receive a `DialState` with everything they need to draw the dial correctly.
+When colors aren't enough, replace the thumb and track entirely. `thumb` and `track` are plain composable lambdas, and both receive the `DialState`, which has everything needed to draw the dial.
 
 ```kotlin
 Dial(
@@ -16,7 +16,7 @@ Dial(
 
 ## Custom thumb
 
-The thumb is the draggable handle. The `Dial` positions and rotates it automatically — you just describe how it looks.
+The thumb is the handle the user drags. `Dial` positions and rotates it for you, so you only describe how it looks.
 
 ```kotlin
 thumb = { state ->
@@ -34,7 +34,7 @@ thumb = { state ->
 
 ### Invisible thumb
 
-For designs where the track carries all the visual feedback, make the thumb invisible but keep it interactive:
+When the track shows everything, hide the thumb but keep it grabbable. An empty box still takes drags:
 
 ```kotlin
 thumb = { Box(Modifier.fillMaxSize()) }
@@ -44,7 +44,7 @@ thumb = { Box(Modifier.fillMaxSize()) }
 
 ### Reacting to overshoot
 
-`state.overshootDegrees` is non-zero while the user drags past the limits. Use it to add physical feedback:
+`state.overshootDegrees` is non-zero while the user drags past either end. Here the thumb squashes as it's pulled:
 
 ```kotlin
 thumb = { state ->
@@ -62,11 +62,11 @@ thumb = { state ->
 
 ## Custom track
 
-The track composable fills the dial's layout bounds. Use it to draw the arc, tick marks, labels, or any other background graphics.
+The track fills the dial's bounds and sits behind the thumb. It's where the arc, ticks and labels go.
 
 ### Arc track
 
-Use the library's `drawArc` extension (0° = 12 o'clock) to draw stroke arcs. The `radius` parameter is the **outer edge** of the stroke:
+ChromaDial's `drawArc` extension measures angles the same way the dial does, with 0° at 12 o'clock. Its `radius` is the outer edge of the stroke, so a thick arc never spills past the dial:
 
 ```kotlin
 track = { state ->
@@ -100,7 +100,7 @@ track = { state ->
 
 ### Gradient arc
 
-Pass a `Brush` instead of a `Color` for gradient arcs:
+Pass a `Brush` instead of a `Color` for a gradient:
 
 ```kotlin
 drawArc(
@@ -114,9 +114,7 @@ drawArc(
 
 ### Tick marks
 
-`drawEveryInterval` places a draw callback at regular angular positions. By default
-(`orientation = IntervalOrientation.PositionAndRotate`) the canvas origin is moved to each interval
-and rotated to the tangent, so you draw relative to `Offset.Zero` with `+y` pointing radially inward:
+`drawEveryInterval` runs your drawing at every interval along the arc. Before each call it moves the canvas origin to that spot and turns it to follow the arc, so you draw at `Offset.Zero` and `+y` points toward the center:
 
 ```kotlin
 track = { state ->
@@ -146,8 +144,7 @@ track = { state ->
 
 <video src="/custom_tick_marks.webm" autoplay loop muted playsinline></video>
 
-`interval` is the only required parameter — the rest default to a full 360° circle centered in the
-`DrawScope`.
+Only `interval` is required. Everything else defaults to a full circle centered in the `DrawScope`.
 
 #### Orientation
 
@@ -155,12 +152,11 @@ The `orientation` parameter controls how the canvas is transformed at each inter
 
 | Value | Effect | Draw at |
 |-------|--------|---------|
-| `IntervalOrientation.PositionAndRotate` *(default)* | Origin at the interval, rotated to the tangent (`+y` inward) — content follows the arc | `Offset.Zero` |
-| `IntervalOrientation.PositionOnly` | Origin at the interval, axes stay screen-aligned — content stays upright | `Offset.Zero` |
-| `IntervalOrientation.None` | No transform — position content yourself | `data.position` |
+| `IntervalOrientation.PositionAndRotate` *(default)* | Origin at the interval, turned to follow the arc (`+y` inward) | `Offset.Zero` |
+| `IntervalOrientation.PositionOnly` | Origin at the interval, axes stay level, so content stays upright | `Offset.Zero` |
+| `IntervalOrientation.None` | No transform, you place content yourself | `data.position` |
 
-Use `PositionOnly` for content that must stay readable (e.g. numeric labels) instead of tilting with
-the arc, and `None` when you compute your own polar geometry from `data.intervalDegree`:
+Use `PositionOnly` for anything that has to stay readable, like numbers. Use `None` when you work out the geometry yourself from `data.intervalDegree`:
 
 ```kotlin
 drawEveryInterval(
@@ -177,7 +173,7 @@ drawEveryInterval(
 
 ### Value display
 
-The track composable is a regular `@Composable`, so you can place any content inside it:
+The track is an ordinary composable, so it can hold any content, like the value in the middle:
 
 ```kotlin
 track = { state ->
@@ -192,9 +188,9 @@ track = { state ->
 }
 ```
 
-## DialInterval — composable labels
+## Labels with DialInterval
 
-For placing composables (not just drawing) at interval positions, use `DialInterval`:
+`drawEveryInterval` draws. To place composables, like `Text`, at each interval, use `DialInterval`:
 
 ```kotlin
 track = { state ->
@@ -214,12 +210,9 @@ track = { state ->
 }
 ```
 
-`DialInterval` takes the same `orientation` parameter as `drawEveryInterval`. It defaults to
-`IntervalOrientation.PositionAndRotate` (content rotates to follow the arc); use
-`IntervalOrientation.PositionOnly` to keep labels upright, or `IntervalOrientation.None` to place
-content yourself via `data.position`.
+It takes the same `orientation` as `drawEveryInterval`, with the same default, so labels follow the arc unless you ask for `PositionOnly`.
 
-Or with explicit parameters:
+Without a `DialState`, pass the geometry yourself:
 
 ```kotlin
 DialInterval(
@@ -241,14 +234,14 @@ Both `drawEveryInterval` and `DialInterval` provide an `IntervalData` at each po
 |----------|------|-------------|
 | `index` | `Int` | 0-based interval index |
 | `position` | `Offset` | Pixel position on the arc |
-| `rotationAngle` | `Float` | Tangent angle — rotate by this to align content with the arc (then `+y` = inward) |
+| `rotationAngle` | `Float` | Angle of the arc here. Rotate by it to line content up with the arc (`+y` then points inward) |
 | `intervalDegree` | `Float` | Degree value at this position (0..sweepDegrees space) |
 | `inActiveRange` | `Boolean` | Whether within the active range |
-| `progress` | `Float` | Normalized 0-1 progress within the total range |
+| `progress` | `Float` | Where this interval sits in the sweep, from 0 to 1 |
 
 ## DialState properties for custom composables
 
-Both slots receive the same `DialState`. These are the most useful properties for drawing:
+Both slots get the same `DialState`. These are the properties you'll reach for most:
 
 | Property | Description |
 |----------|-------------|
@@ -259,8 +252,8 @@ Both slots receive the same `DialState`. These are the most useful properties fo
 | `absoluteDegree` | On-screen angle of the thumb (`startDegrees ± degree`) |
 | `radius` | Radius in pixels (outer edge of the arc stroke) |
 | `center` | Dial center in pixels (respects `layout.center`) |
-| `degreeRange` | Full allowed range — use `.endInclusive` for `sweepAngle` |
-| `overshootDegrees` | Decay-adjusted overshoot during out-of-bounds drag |
+| `degreeRange` | `0f..sweepDegrees` |
+| `overshootDegrees` | How far past either end the user is pulling, already dampened |
 
 ## Complete example: gradient arc dial
 
@@ -325,8 +318,4 @@ fun GradientArcDial() {
 }
 ```
 
-## See also
-
-- [Default Dial Colors](/components/dial-colors/) — color-only customization without custom composables
-- [DialState Reference](/reference/dial-state/) — all state properties and methods
-- [DialLayout Reference](/reference/dial-layout/) — radius, fraction, and center positioning
+Everything else on the state is in the [DialState reference](/reference/dial-state/).

@@ -3,11 +3,13 @@ title: Common Patterns
 description: Practical examples for common dial configurations.
 ---
 
+Most dials are one of a handful of shapes. Here are the usual ones, ready to copy.
+
 ## Full Circle Dial
 
 <video src="/basics_full_circle.webm" autoplay loop muted playsinline></video>
 
-A complete 360° dial starting at 12 o'clock. The thumb can travel all the way around.
+A whole circle starting at 12 o'clock. The thumb can travel all the way around.
 
 ```kotlin
 var degree by remember { mutableFloatStateOf(0f) }
@@ -27,7 +29,7 @@ A full circle still has a start and an end: drag past 360° and the thumb stops 
 
 <video src="/basics_semi_circle.webm" autoplay loop muted playsinline></video>
 
-A half-arc stretched horizontally across the top. Use `DialLayout.height()` so the radius is based on the component height rather than width, keeping the arc flush with the edges.
+A half circle across the top of a wide box. `DialLayout.height()` measures the radius against the height instead of the width, so the arc fits the box.
 
 ```kotlin
 var degree by remember { mutableFloatStateOf(90f) }
@@ -42,7 +44,7 @@ Dial(
 )
 ```
 
-For a true bottom-anchored gauge (the flat edge along the bottom), move the center down and let the radius fill the full height — see [DialLayout](/reference/dial-layout/):
+For a gauge that sits on the bottom edge, move the center down onto it and let the radius fill the whole height. See [DialLayout](/reference/dial-layout/):
 
 ```kotlin
 layout = DialLayout(
@@ -56,7 +58,7 @@ layout = DialLayout(
 
 <video src="/basics_stepped.webm" autoplay loop muted playsinline></video>
 
-Discrete stops like a camera mode dial. Combine `interval` with `animateFloatAsState` so the thumb visually snaps to each position.
+Fixed stops, like the mode dial on a camera. `interval` makes it snap, and `animateFloatAsState` makes the thumb glide into each stop instead of jumping.
 
 ```kotlin
 var degree by remember { mutableFloatStateOf(90f) }
@@ -76,7 +78,7 @@ Dial(
 
 <video src="/basics_multi_rotation.webm" autoplay loop muted playsinline></video>
 
-When `sweepDegrees` exceeds 360°, the default track stacks completed rotations as fading outer rings. Useful for timers and fine-grained controls.
+Past 360°, the default track stacks every finished turn as a fading outer ring. Good for timers, and for fine control over a long range.
 
 ```kotlin
 val sweepDegrees = 360f * 4
@@ -95,7 +97,7 @@ Dial(
 
 <video src="/basics_programmatic.webm" autoplay loop muted playsinline></video>
 
-Use [State-based API](/components/state-based-api/) to drive the dial from code with `state.animateTo()`.
+Hold the state with the [state-based API](/components/state-based-api/) and move the dial with `state.animateTo()`.
 
 ```kotlin
 val state = rememberDialState()

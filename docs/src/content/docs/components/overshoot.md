@@ -1,33 +1,27 @@
 ---
 title: Overshoot
-description: Configure the rubber-band effect when the dial is dragged beyond its limits.
+description: Configure the rubber-band stretch when the dial is dragged past its ends.
 ---
 
-When a user drags past the start or end of the dial's range, it doesn't hard-stop — it stretches slightly and springs back. This gives it a physical, rubber-band feel.
+Drag past either end of a dial and it doesn't stop dead. It stretches a little with your finger, then springs back when you let go.
 
 <video src="/state_overshoot.webm" autoplay loop muted playsinline></video>
 
-## Configuring overshoot
+## How far it stretches
 
-Two parameters control the behavior:
-
-### `overshootDecay`
-**Type:** `Float` — **Default:** `0.5f`
-
-Controls how strongly the drag is dampened beyond the limits. At `0f`, the overshoot follows the drag linearly. At `1f`, there's no visible overshoot at all.
+`overshootDecay` sets how strongly the drag is dampened past the end. It defaults to `0.5f`. At `0f` the thumb follows the finger one to one, and at `1f` it doesn't stretch at all.
 
 ```kotlin
 Dial(
     degree = degree,
     onDegreeChange = { degree = it },
-    overshootDecay = 0.3f,   // more visible stretch
+    overshootDecay = 0.3f,   // stretches further
 )
 ```
 
-### `overshootAnimationSpec`
-**Type:** `AnimationSpec<Float>` — **Default:** `spring()`
+## How it springs back
 
-The animation used to snap back to the limit after the user releases. Swap in a different spec for a bouncier or snappier return:
+`overshootAnimationSpec` is the animation back to the end after release, `spring()` by default. A bouncier spring makes it rebound:
 
 ```kotlin
 Dial(
@@ -40,15 +34,11 @@ Dial(
 )
 ```
 
-## Reacting to overshoot in custom composables
+A [fling](/components/fling/) that reaches an end carries its leftover speed into this spring, so a hard flick hits the end harder. A [looping](/components/loop/) dial has no ends, so it never overshoots.
 
-When using [custom thumb or track composables](/components/customization/), `DialState.overshootDegrees` tells you how far the user has stretched past the limit:
+## Using it in your own thumb and track
 
-- `0f` — within the normal range (or after spring-back)
-- **Negative** — dragged below the start
-- **Positive** — dragged past the end
-
-Use it to add visual feedback that mirrors the stretch:
+In a [custom thumb or track](/components/customization/), `state.overshootDegrees` says how far past the end the user is pulling. It's `0f` inside the range, negative past the start and positive past the end. Here the thumb squashes as it's pulled:
 
 ```kotlin
 thumb = { state ->
@@ -62,4 +52,4 @@ thumb = { state ->
 }
 ```
 
-The value is already decay-adjusted, so you can use it directly without additional dampening math.
+The value already has `overshootDecay` applied, so it matches what the default track shows.

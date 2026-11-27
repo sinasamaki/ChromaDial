@@ -24,6 +24,20 @@
 	/* Typography */
 	--sl-font: 'League Spartan', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 	--sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+	/* One step up from Starlight's scale: League Spartan runs small, so 16px body read tiny. */
+	--sl-text-2xs: 0.8125rem; /* 13px */
+	--sl-text-xs: 0.875rem; /* 14px */
+	--sl-text-sm: 0.9375rem; /* 15px */
+	--sl-text-base: 1.125rem; /* 18px */
+	--sl-text-lg: 1.25rem; /* 20px */
+	--sl-text-xl: 1.375rem; /* 22px */
+	--sl-text-code: 0.9375rem; /* 15px */
+}
+
+/* Starlight leaves the body at the browser's 16px; use the body size from the scale above. */
+body {
+	font-size: var(--sl-text-body);
 }
 
 /* Force dark theme colors */
@@ -253,7 +267,7 @@ tr:nth-child(even) {
 .bento-grid > .bento-card h3 {
 	margin: 0 0 0.4rem 0 !important;
 	padding: 0 !important;
-	font-size: 1rem !important;
+	font-size: 1.125rem !important;
 	font-weight: 600 !important;
 	color: #ffffff !important;
 	line-height: 1.3 !important;
@@ -262,7 +276,7 @@ tr:nth-child(even) {
 .bento-grid > .bento-card p {
 	margin: 0 !important;
 	padding: 0 !important;
-	font-size: 0.85rem !important;
+	font-size: 0.95rem !important;
 	color: #a3a3a3 !important;
 	line-height: 1.55 !important;
 }

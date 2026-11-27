@@ -3,7 +3,7 @@ title: Ready-made dials
 description: Finished dial designs you can drop in with one line.
 ---
 
-ChromaDial ships a few finished dials. Each one is a complete design with its own thumb and track. Shape and style are fixed, so you only pick the range, snapping, colors and what happens on change.
+ChromaDial ships three finished dials: a Material 3 slider bent into an arc, a gauge of ticks, and a thermostat. Their shape and style are fixed, so you only pick the range, snapping, colors and what happens on change.
 
 They all take a `DialState`, so you read the value the same way as any other dial:
 

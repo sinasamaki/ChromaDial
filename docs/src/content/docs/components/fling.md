@@ -18,7 +18,7 @@ Dial(
 )
 ```
 
-With `interval` or `steps` set, the dial snaps to each point as it passes, just like it does while dragging, and stops on one.
+With `interval` or `steps` set, the dial snaps to each point as it passes, the same as while dragging, and stops on one.
 
 On a [looping](/components/loop/) dial there are no ends to hit, so a fling spins straight through the seam until it slows down and stops.
 

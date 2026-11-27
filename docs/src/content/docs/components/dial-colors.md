@@ -1,9 +1,9 @@
 ---
 title: Default Dial Colors
-description: Customize the look of the default Dial thumb and track using DialColors.
+description: Restyle the default thumb and track with DialColors.
 ---
 
-The simplest way to style a `Dial` is with `DialColors`. It lets you change colors without writing any custom composables — the default thumb and track handle the rest.
+The quickest way to restyle a `Dial` is `DialColors`. The default thumb and track stay, in your colors:
 
 ```kotlin
 Dial(
@@ -18,7 +18,7 @@ Dial(
 )
 ```
 
-When you don't pass `colors`, the dial uses `DialColors.default()` with the built-in lime-on-dark palette — the default thumb, track, and tick marks shown here:
+Leave `colors` out and you get the built-in lime on dark:
 
 <video src="/dial_colors.webm" class="wide" autoplay loop muted playsinline></video>
 
@@ -26,39 +26,26 @@ When you don't pass `colors`, the dial uses `DialColors.default()` with the buil
 
 | Property | Default | Controls |
 |----------|---------|----------|
-| `inactiveTrackColor` | `Zinc700` | The background arc spanning the full sweep |
-| `activeTrackColor` | `Lime500` | The filled arc from start to the current degree |
-| `thumbColor` | `Zinc950` | Fill of the circular thumb |
-| `thumbStrokeColor` | `Lime400` | Border of the thumb |
-| `inactiveTickColor` | `Zinc700` | Tick marks outside the active range |
-| `activeTickColor` | `Lime300` | Tick marks within the active range |
+| `inactiveTrackColor` | `Zinc700` | The background arc across the whole sweep |
+| `activeTrackColor` | `Lime500` | The filled arc from the start to the thumb |
+| `thumbColor` | `Zinc950` | Fill of the thumb |
+| `thumbStrokeColor` | `Lime400` | Ring around the thumb |
+| `inactiveTickColor` | `Zinc700` | Ticks past the thumb |
+| `activeTickColor` | `Lime300` | Ticks up to the thumb |
 
-Tick marks are only drawn when `interval > 0` or `steps > 0`.
+Ticks only show up when the dial snaps, with `interval` or `steps`.
 
-## Default thumb
+## The default thumb and track
 
-The built-in thumb is a 24dp circle — a 16dp filled inner circle inside a 4dp stroke ring.
-
-## Default track
-
-The default track draws a 4dp stroke arc with rounded caps. Beyond colors, it handles a few behaviors automatically:
-
-**Tick marks** — drawn at each snap point when `interval > 0`.
-
-**Overshoot feedback** — the active arc stretches slightly when the user drags past the limits. See [Overshoot](/components/overshoot/) for how to configure this.
-
-**Multi-ring display** — when `sweepDegrees > 360`, each completed rotation is shown as a fading outer ring. Rings scale outward, decrease in opacity, and animate in and out as you cross the boundary.
+The thumb is a 24dp circle: a 16dp fill inside a 4dp ring. The track is a 4dp arc with rounded caps, and it does a few things without being asked. It draws a tick at every snap point. When the user drags past either end, the active arc stretches with them (see [Overshoot](/components/overshoot/)). And when `sweepDegrees` goes past 360, each finished turn moves out into its own ring that grows and fades as the next one fills:
 
 ```kotlin
 Dial(
     degree = degree,
     onDegreeChange = { degree = it },
-    sweepDegrees = 360f * 3,  // 3 full rotations
+    sweepDegrees = 360f * 3,   // three full turns
     interval = 30f,
-    colors = DialColors.default(),
 )
 ```
 
-## Need more control?
-
-`DialColors` is the right tool when you want to change colors. When you need to change the shape, layout, or behavior of the thumb or track, switch to [Custom Thumb & Track](/components/customization/).
+For a different shape, not just different colors, replace the thumb and track with your own. See [Custom Thumb & Track](/components/customization/).
