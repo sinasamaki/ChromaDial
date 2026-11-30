@@ -21,9 +21,12 @@ This is a controlled component: you own the state. The dial reports each new deg
 
 ## Shaping the arc
 
-<video src="/basics_arc_shape.webm" autoplay loop muted playsinline></video>
-
 `startDegrees` is the screen angle where `degree` is `0f`. Read it like a clock: `0f` is 12 o'clock, `90f` is 3, `180f` is 6 and `270f` is 9. `sweepDegrees` is how far the user can turn from there. It defaults to a full `360f`, and can go past it for dials that turn several times.
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_arc_shape.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-arc-shape" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 Dial(
@@ -36,9 +39,12 @@ Dial(
 
 ## Snapping
 
-<video src="/basics_snapping.webm" autoplay loop muted playsinline></video>
-
 Rotation is continuous by default. Give it `interval` or `steps` and it snaps:
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_snapping.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-snapping" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 interval = 15f   // a stop every 15°
@@ -49,9 +55,12 @@ Use `steps` when you know how many positions you want, and `interval` when you c
 
 ## Reading the value
 
-<video src="/basics_mapped_value.webm" autoplay loop muted playsinline></video>
-
 `degree` is the raw angle, from `0f` to `sweepDegrees`. Two readings on `DialState` are usually handier: `value` runs from `0f` to `1f` across the sweep, and `mappedValue` rescales it into a `valueRange` you pick.
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_mapped_value.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-mapped-value" data-fixed-size></div></div>
+</div>
 
 The easiest way to read them outside the dial is to hold the state yourself, with the [state-based API](/components/state-based-api/):
 
@@ -71,9 +80,12 @@ A custom `thumb` or `track` is handed the same `state`, so you can also draw the
 
 ## Counterclockwise
 
-<video src="/basics_counterclockwise.webm" autoplay loop muted playsinline></video>
-
 Set `clockwise = false` and the thumb travels the other way. `degree`, `value` and `startDegrees` mean the same thing as before.
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_counterclockwise.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-counterclockwise" data-fixed-size></div></div>
+</div>
 
 ## Sizing and position
 

@@ -390,9 +390,9 @@ WebM files are saved to `docs/public/` (relative to the `:recordings` module wor
 2. Extend `AnimationDefinition`, set `name`, `durationMs`, `Content`, and implement `onUpdate`
 3. Add `recorder(MyAnimation(), outputDir)` to `RecordAll.kt`
 4. Add `AnimPreview("my_name") { Previewer(definition = { MyAnimation() }) }` to `PreviewWindow.kt`
-5. Add `<video src="/my_name.webm" autoplay loop muted playsinline></video>` to the relevant doc page. **Use an explicit `</video>` close tag** — `<video ... />` is NOT self-closing in HTML, so it swallows all following content as fallback and hides it.
-
-Video styling (centering, rounded corners, lime border) is handled globally in `docs/src/styles/custom.css` under `.sl-markdown-content video` — no inline styles needed on the video tags.
+5. In the docs, recordings are the fallback for a live demo (see "Live demos in the docs" below), so
+   add a live demo with this recording inside, not a bare `<video>`. **Use an explicit `</video>`
+   close tag**: `<video ... />` is NOT self-closing in HTML and swallows everything after it.
 
 ### Current animations
 
@@ -425,6 +425,8 @@ Video styling (centering, rounded corners, lime border) is handled globally in `
 | `LoopAnimation.kt` | `basics_loop.webm` | `components/loop.md` |
 | `PresetAnimations.kt` | `preset_material.webm`, `preset_progress_gauge.webm`, `preset_temperature.webm` | `components/ready-made-dials.md`, and fallbacks for the live bento cards in `index.mdx` |
 | `HeroRingsAnimation.kt` | `hero_rings.webm` | Fallback for the live hero in `Hero.astro` |
+
+Every recording used in a docs page is now the fallback for a live demo of the same name.
 
 ### Infrastructure files
 
@@ -501,8 +503,38 @@ The home page bento cards are live `MaterialDial`, `ProgressGaugeDial` and `Temp
 (`PresetVisuals.kt`), each in a `.live-visual` wrapper with its preset webm as the failure fallback. Each dial fills its card minus a 16dp inset. They use `data-fixed-size` too, a fixed 800px host clipped to the card, and run a gentle demo
 motion that pauses for 4s after any interaction.
 
-To add a visual: write a composable, register it in `visuals`, put
-`<div data-chromadial="name">` on the page and load `/web/chromadial-web.js` once.
+To add a visual: write a composable, register it in `visuals` (`Main.kt`) and put a host on the
+page. The loader (`docs/src/components/LiveVisuals.astro`, included on every page by the
+`PageFrame` override) loads the bundle once. `Main.kt` mounts each host lazily, when it comes within
+400px of the viewport, and keeps Compose off window resize events for the whole page.
+
+**Docs banner:** every docs page has a live banner across the top (`PageFrame.astro`), from the
+sidebar's left edge to the table of contents' right edge, under a header that stays transparent
+until the banner has scrolled under it. The sidebar and table of contents start below the banner
+and pin under the header (`--sidebar-top` and `data-nav-solid`, set by the script in
+`PageFrame.astro`). `BannerVisual` (`Banners.kt`) picks a row of dials by the page id passed as
+`data-topic`; a new docs page needs an entry in `bannerItems` or it gets the default row. Each topic
+lists two or three pieces (a dial, a dial with a code or log card, or a card alone); dials grow to
+fill the width up to the banner's height, and pieces drop from the ends when dials would go under
+200dp. Code cards (`Mono.kt`) use JetBrains Mono, subset in `web/src/jsMain/resources/fonts`.
+
+In the docs, a live demo goes after its section's first paragraph, never straight under a heading
+or at the top of a page: its band's lines are dividers and look broken next to another line.
+
+**Live demos in the docs:** the demos inside docs pages are live Compose (`InlineDemos.kt`), each
+named after the recording it replaces, which stays inside as the fallback:
+
+```html
+<div class="live-demo live-visual">
+  <video data-src="/basics_loop.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-loop" data-fixed-size></div></div>
+</div>
+```
+
+Add `wide` (for a 1200×340 row) or `half` (2:1) to the class for non-square demos. Demos move on
+their own through `IdleMotion` (`Stage.kt`) until touched, and stop while offscreen, hovered,
+dragged or flung. Sizes come from a `ResizeObserver` on the clip (`rememberVisibleSize`), not a
+per-frame poll, so Compose stays idle when nothing moves.
 
 ## Sample App
 

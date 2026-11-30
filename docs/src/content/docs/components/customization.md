@@ -40,7 +40,10 @@ When the track shows everything, hide the thumb but keep it grabbable. An empty 
 thumb = { Box(Modifier.fillMaxSize()) }
 ```
 
-<video src="/custom_invisible_thumb.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/custom_invisible_thumb.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="custom-invisible-thumb" data-fixed-size></div></div>
+</div>
 
 ### Reacting to overshoot
 
@@ -58,7 +61,10 @@ thumb = { state ->
 }
 ```
 
-<video src="/custom_overshoot.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/custom_overshoot.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="custom-overshoot" data-fixed-size></div></div>
+</div>
 
 ## Custom track
 
@@ -142,7 +148,10 @@ track = { state ->
 }
 ```
 
-<video src="/custom_tick_marks.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/custom_tick_marks.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="custom-tick-marks" data-fixed-size></div></div>
+</div>
 
 Only `interval` is required. Everything else defaults to a full circle centered in the `DrawScope`.
 
@@ -257,7 +266,12 @@ Both slots get the same `DialState`. These are the properties you'll reach for m
 
 ## Complete example: gradient arc dial
 
-<video src="/custom_gradient.webm" autoplay loop muted playsinline></video>
+Everything on this page in one dial: a semicircle in a wide box, a gradient on the active arc, a custom thumb, and the value underneath. Drag it.
+
+<div class="live-demo live-visual half">
+  <video data-src="/custom_gradient.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="custom-gradient" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 @Composable

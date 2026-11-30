@@ -11,7 +11,10 @@ It works on Android, iOS, desktop (JVM) and the web (experimental).
 
 A dial works in degrees. `0f` points straight up, at 12 o'clock, and degrees grow clockwise, so `90f` is 3 o'clock. Two parameters shape the arc:
 
-<video src="/intro_arc_config.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/intro_arc_config.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="intro-arc-config" data-fixed-size></div></div>
+</div>
 
 `startDegrees` is where the arc begins on screen. `sweepDegrees` is how far it goes from there. A sweep larger than 360 turns the dial into a multi-turn control, like a timer that winds several times around.
 
@@ -29,7 +32,10 @@ There are three levels, and you can stop at whichever one is enough. The [ready-
 
 The default track already does a fair amount on its own. It draws tick marks when the dial snaps, stretches at the ends when you drag past them, and on a multi-turn dial it stacks each finished turn as a ring that grows and fades outward:
 
-<video src="/intro_multi_ring.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/intro_multi_ring.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="intro-multi-ring" data-fixed-size></div></div>
+</div>
 
 ## Layout
 

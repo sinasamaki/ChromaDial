@@ -5,7 +5,10 @@ description: Configure the rubber-band stretch when the dial is dragged past its
 
 Drag past either end of a dial and it doesn't stop dead. It stretches a little with your finger, then springs back when you let go.
 
-<video src="/state_overshoot.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/state_overshoot.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="state-overshoot" data-fixed-size></div></div>
+</div>
 
 ## How far it stretches
 

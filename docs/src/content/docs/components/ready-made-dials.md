@@ -21,7 +21,10 @@ Every ready-made dial also accepts `modifier`, `valueRange`, `interval`, `enable
 
 A Material 3 slider bent into an arc: a thick track split around a pill-shaped thumb, with a stop dot at the end. The thumb folds away when the dial is full.
 
-<video src="/preset_material.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/preset_material.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="preset-material" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 MaterialDial(
@@ -46,7 +49,10 @@ The arc sweeps 275° from the bottom. Default size 200dp.
 
 A semicircle of ticks that light up as the thumb passes, with the value printed under the arc.
 
-<video src="/preset_progress_gauge.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/preset_progress_gauge.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="preset-progress-gauge" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 ProgressGaugeDial(
@@ -74,7 +80,10 @@ The arc runs 180° from left to right, anchored at the bottom edge. Default size
 
 A thermostat: a glass tube that fills as the dial turns, a glow that shifts from cold to hot, and the temperature and an optional label in the middle.
 
-<video src="/preset_temperature.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/preset_temperature.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="preset-temperature" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 TemperatureDial(

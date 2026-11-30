@@ -58,7 +58,9 @@ body {
 html,
 body {
 	background-color: #0c0c0c;
-	overflow-x: hidden; /* Prevent horizontal scroll from dials */
+	/* Prevent horizontal scroll from dials. clip, not hidden: hidden makes body a scroll container,
+	   which breaks the sticky sidebars. */
+	overflow-x: clip;
 }
 
 .sl-markdown-content {
@@ -109,6 +111,8 @@ tr:nth-child(even) {
    same padding on the outer edges as between columns (Starlight zeroes the outer ones). */
 .sl-markdown-content table:not(:where(.not-content *)) {
 	width: fit-content;
+	/* A wide table may grow past the text column, up to the content area between the dividers,
+	   still centered on the column (main-pane is the size container, see LIVE DEMOS). */
 	max-width: 100%;
 	margin-inline: auto;
 	border: 1px solid var(--sl-color-hairline);
@@ -319,7 +323,6 @@ tr:nth-child(even) {
 	max-width: 320px;
 	width: 100%;
 	border-radius: 16px;
-	border: 1px solid color-mix(in srgb, var(--lime-500) 35%, transparent);
 	overflow: hidden;
 }
 
@@ -470,7 +473,7 @@ button[data-open-modal] > kbd {
 	gap: 0;
 	padding: 0;
 	height: 1.75rem;
-	align-items: stretch;
+	align-items: center;
 	overflow: hidden;
 	/* Right radius is exactly half the height: a bigger value would make CSS scale every corner
 	   down to fit, flattening the small left ones. */
@@ -478,8 +481,7 @@ button[data-open-modal] > kbd {
 }
 
 button[data-open-modal] > kbd > kbd {
-	display: flex;
-	align-items: center;
+	display: block;
 	padding-inline: 0.4rem;
 	transition: color 0.15s ease, text-shadow 0.25s ease;
 }
@@ -517,10 +519,747 @@ button[data-open-modal] > kbd > kbd.pressed {
 	}
 }
 
-/* Selected page in the sidebar: a full pill instead of Starlight's small corners. */
-.sidebar-content a[aria-current='page'] {
+/* Selected page in the sidebar: no fill, an accent outline. Its left side is the sidebar's line
+   itself (that stretch turns accent), its right end is round, and where its top and bottom meet the
+   line they melt into it with the dividers' joins. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+	--join: 12px;
+	position: relative;
+	background-color: transparent;
+	color: var(--sl-color-accent-high);
+	/* Step left onto the line, keeping the text where its siblings' text is. */
+	margin-inline-start: calc(-1 * var(--sl-sidebar-item-padding-inline));
+	padding-inline-start: calc(var(--sl-sidebar-item-padding-inline) * 2);
+	border: 1px solid var(--sl-color-accent);
+	border-inline-start: 0;
+	border-radius: 0 999px 999px 0;
+}
+
+.sidebar-content li:has(> a[aria-current='page']) {
+	--fade: 2.5rem;
+	position: relative;
+	border-inline-start-color: var(--sl-color-accent);
+}
+
+/* Beyond the item, the accent runs on along the line and fades back to gray above and below. */
+.sidebar-content li:has(> a[aria-current='page'])::before {
+	content: '';
+	position: absolute;
+	z-index: 2;
+	left: -1px;
+	width: 1px;
+	top: calc(-1 * var(--fade));
+	bottom: calc(-1 * var(--fade));
+	pointer-events: none;
+	background: linear-gradient(
+		to bottom,
+		transparent,
+		var(--sl-color-accent) var(--fade),
+		var(--sl-color-accent) calc(100% - var(--fade)),
+		transparent
+	);
+}
+
+.sidebar-content a[aria-current='page']::before,
+.sidebar-content a[aria-current='page']::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	width: var(--join);
+	height: var(--join);
+	pointer-events: none;
+	background-color: var(--sl-color-accent);
+}
+
+/* Above the top line and below the bottom line, against the sidebar line. */
+.sidebar-content a[aria-current='page']::before {
+	top: calc(-1px - var(--join));
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+}
+
+.sidebar-content a[aria-current='page']::after {
+	bottom: calc(-1px - var(--join));
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+}
+
+/* ============================================
+   PAGE BANNER - a live Compose visual across the top of every docs page, from the left edge of
+   the sidebar to the right edge of the table of contents, under a transparent header. The
+   sidebars start below it and pin under the header once it scrolls away (see PageFrame.astro,
+   which sets --sidebar-top and data-nav-solid).
+   ============================================ */
+
+:root {
+	--banner-h: 440px;
+	--banner-radius: 24px;
+	--sidebar-top: var(--banner-h);
+}
+
+@media (max-width: 50rem) {
+	:root {
+		--banner-h: 300px;
+	}
+}
+
+[data-has-sidebar] .page-banner {
+	position: absolute;
+	top: 0;
+	left: var(--frame-gutter, 0px);
+	right: var(--frame-gutter, 0px);
+	height: var(--banner-h);
+	overflow: hidden;
+	background-color: #0f0f0f;
+	border: 1px solid var(--divider-color);
+	border-top: 0;
+	border-radius: 0 0 var(--banner-radius) var(--banner-radius);
+}
+
+[data-has-sidebar] .page-banner .live-host {
+	/* Sized once by PageFrame.astro; the clip follows the banner. */
+	width: 100vw;
+	height: var(--banner-h);
+}
+
+/* Header: see-through over the banner. Once the banner has scrolled under it, a frame fades in
+   with the banner's look (border, rounded bottom corners, joins to the sidebar lines) over a
+   blurred backdrop. */
+[data-has-sidebar] header.header {
+	background-color: transparent;
+	border-bottom-color: transparent;
+}
+
+[data-has-sidebar] .header-frame {
+	position: absolute;
+	z-index: -1;
+	top: 0;
+	height: var(--header-frame-h, 100%);
+	left: var(--frame-gutter, 0px);
+	right: var(--frame-gutter, 0px);
+	background-color: rgb(15 15 15 / 0.72);
+	-webkit-backdrop-filter: blur(8px) saturate(1.4);
+	backdrop-filter: blur(8px) saturate(1.4);
+	/* Side borders sit on the banner's own. The bottom border and corners appear only once the
+	   frame tracks the banner's bottom edge (data-nav-solid), right on top of the banner's. */
+	border: 1px solid var(--divider-color);
+	border-top: 0;
+	border-bottom-color: transparent;
+}
+
+[data-has-sidebar][data-nav-solid] .header-frame {
+	border-bottom-color: var(--divider-color);
+	border-radius: 0 0 var(--banner-radius) var(--banner-radius);
+}
+
+/* Expanded (over the banner): a progressive blur, strongest at the top and gone by the bottom
+   edge, with the tint fading the same way. Three backdrop blurs, each masked to fade out further
+   down than the one above (the usual way: a single backdrop-filter can't vary across the element).
+   Cheap on a 64px strip; once the banner has gone, the frame's single uniform blur takes over. */
+[data-has-sidebar]:not([data-nav-solid]) .header-frame {
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	background: linear-gradient(to bottom, rgb(15 15 15 / 0.72), rgb(15 15 15 / 0));
+	/* Size the gradient to the border box: sized to the padding box it repeats under the 1px bottom
+	   border, painting its darkest top row there as a dark line. */
+	background-origin: border-box;
+}
+
+[data-has-sidebar]:not([data-nav-solid]) .header-frame::before,
+[data-has-sidebar]:not([data-nav-solid]) .header-frame::after,
+[data-has-sidebar]:not([data-nav-solid]) .header-frame .blur-layer {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+[data-has-sidebar]:not([data-nav-solid]) .header-frame::before {
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+	-webkit-mask-image: linear-gradient(to bottom, black, transparent 45%);
+	mask-image: linear-gradient(to bottom, black, transparent 45%);
+}
+
+[data-has-sidebar]:not([data-nav-solid]) .header-frame::after {
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
+	-webkit-mask-image: linear-gradient(to bottom, black 15%, transparent 72%);
+	mask-image: linear-gradient(to bottom, black 15%, transparent 72%);
+}
+
+[data-has-sidebar]:not([data-nav-solid]) .header-frame .blur-layer {
+	-webkit-backdrop-filter: blur(2px);
+	backdrop-filter: blur(2px);
+	-webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+	mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+}
+
+[data-has-sidebar]:not([data-nav-solid]) .header-frame .join {
+	visibility: hidden;
+}
+
+/* No divider after the GitHub icon. */
+header .social-icons::after {
+	display: none;
+}
+
+[data-has-sidebar] .main-frame {
+	padding-top: calc(var(--banner-h) + var(--sl-mobile-toc-height));
+}
+
+/* The mobile table of contents bar follows the banner the same way. */
+[data-has-sidebar] mobile-starlight-toc nav {
+	top: calc(var(--sidebar-top) - 1px);
+}
+
+/* Desktop: the sidebar and table of contents are sticky, not fixed, so they sit in the page right
+   under the banner and move with it however the page scrolls, rubber-band bounces included, then
+   stick under the header. The sidebar's column runs from the banner to the end of the page. */
+@media (min-width: 50rem) {
+	[data-has-sidebar] .page {
+		position: relative;
+	}
+
+	[data-has-sidebar] nav.sidebar {
+		position: absolute;
+		top: var(--banner-h);
+		bottom: 0;
+		left: var(--frame-gutter, 0px);
+		width: var(--sl-sidebar-width);
+	}
+
+	[data-has-sidebar] .sidebar-pane {
+		position: sticky;
+		top: var(--sl-nav-height);
+		inset-inline-start: auto;
+		width: 100%;
+		height: calc(100vh - var(--sl-nav-height));
+		/* On a short page, don't run past the end of the column and add scroll. */
+		max-height: 100%;
+	}
+}
+
+@media (min-width: 72rem) {
+	[data-has-sidebar][data-has-toc] .right-sidebar {
+		position: sticky;
+		top: var(--sl-nav-height);
+		height: calc(100vh - var(--sl-nav-height));
+		padding-top: 0;
+	}
+}
+
+/* Smooth joins where the sidebar and table of contents lines meet the banner's bottom edge,
+   the same curve as the joins at the title line. */
+[data-has-sidebar] .page-banner-joins {
+	position: absolute;
+	top: var(--banner-h);
+	left: var(--frame-gutter, 0px);
+	right: var(--frame-gutter, 0px);
+	height: 0;
+	pointer-events: none;
+	/* Above the sticky sidebar (5), whose background would hide the left half; under the header (10). */
+	z-index: 6;
+}
+
+[data-has-sidebar] :is(.page-banner-joins, .header-frame) .join {
+	--r: var(--divider-join);
+	display: none;
+	position: absolute;
+	top: 0;
+	width: calc(var(--r) * 2 + 1px);
+	height: var(--r);
+	background-color: var(--divider-color);
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E");
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E");
+	-webkit-mask-size: var(--r) var(--r);
+	mask-size: var(--r) var(--r);
+	-webkit-mask-position: left, right;
+	mask-position: left, right;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+}
+
+@media (min-width: 50rem) {
+	[data-has-sidebar] :is(.page-banner-joins, .header-frame) .join-sidebar {
+		display: block;
+		left: calc(var(--sl-sidebar-width) - 1px - var(--r));
+	}
+}
+
+@media (min-width: 72rem) {
+	[data-has-sidebar][data-has-toc] :is(.page-banner-joins, .header-frame) .join-toc {
+		display: block;
+		right: calc(var(--sl-sidebar-width) - 1px - var(--r));
+	}
+}
+
+/* ============================================
+   LIVE DEMOS - the demos inside the docs, live Compose in place of the old recordings (which stay
+   inside as the fallback, see LiveVisuals.astro). Each is a band across the whole content area,
+   from the sidebar's divider to the table of contents' divider, and its top and bottom lines melt
+   into those dividers with the same smooth joins as the line under the page title.
+   ============================================ */
+
+/* The content area is the container the bands measure, so a band can span it from inside the
+   narrower text column. */
+[data-has-sidebar] .main-pane {
+	container-type: inline-size;
+}
+
+.sl-markdown-content .live-demo {
+	position: relative;
+	width: 100cqw;
+	margin-inline: calc(50% - 50cqw);
+	height: 400px;
+	background-color: #0f0f0f;
+	border-block: 1px solid var(--divider-color);
+}
+
+/* The band's lines are dividers, so give it more room than a paragraph gets. */
+.sl-markdown-content .live-demo,
+.sl-markdown-content .live-demo + * {
+	margin-top: 2.5rem;
+}
+
+.sl-markdown-content .live-demo.wide {
+	height: 300px;
+}
+
+.sl-markdown-content .live-demo.half {
+	height: 320px;
+}
+
+.sl-markdown-content .live-demo > .live-clip {
+	overflow: hidden;
+}
+
+.sl-markdown-content .live-demo > video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	object-fit: contain;
+	opacity: 0;
+	transition: opacity 0.8s ease;
+}
+
+.sl-markdown-content .live-demo.live-failed > video {
+	opacity: 1;
+}
+
+/* Joins: one strip down each side of the band, masked into four fillets, above and below the top
+   line and above and below the bottom line. */
+.sl-markdown-content .live-demo::before,
+.sl-markdown-content .live-demo::after {
+	--r: var(--divider-join);
+	content: '';
+	display: none;
+	position: absolute;
+	top: calc(-1px - var(--r));
+	bottom: calc(-1px - var(--r));
+	width: var(--r);
+	pointer-events: none;
+	z-index: 1;
+	background-color: var(--divider-color);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: var(--r) var(--r);
+	mask-size: var(--r) var(--r);
+	-webkit-mask-position: 0 0, 0 calc(var(--r) + 1px), 0 calc(100% - var(--r) - 1px), 0 100%;
+	mask-position: 0 0, 0 calc(var(--r) + 1px), 0 calc(100% - var(--r) - 1px), 0 100%;
+}
+
+@media (min-width: 50rem) {
+	[data-has-sidebar] .sl-markdown-content .live-demo::before {
+		display: block;
+		left: 0;
+		-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E");
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E");
+	}
+}
+
+@media (min-width: 72rem) {
+	[data-has-sidebar][data-has-toc] .sl-markdown-content .live-demo::after {
+		display: block;
+		right: 0;
+		-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C100 100 100 100 0 100H100Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C100 100 100 100 0 100H100Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E");
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C100 100 100 100 0 100H100Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C100 100 100 100 0 100H100Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E");
+	}
+}
+
+/* Fixed host size (see data-fixed-size): wide enough for the content area at any window size, as
+   tall as the tallest band. */
+.sl-markdown-content .live-demo .live-host {
+	width: 900px;
+	height: 420px;
+}
+
+/* ============================================
+   ON THIS PAGE - a gray line down the left of the list, with a green bar over every section on
+   screen (set by PageFrame.astro). Visible sections' links are lit; Starlight's single current
+   section is overridden.
+   ============================================ */
+
+.right-sidebar starlight-toc nav {
+	position: relative;
+}
+
+.right-sidebar starlight-toc nav > ul {
+	position: relative;
+	padding-inline-start: 0.75rem;
+}
+
+.right-sidebar starlight-toc .toc-track {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.right-sidebar starlight-toc .toc-track path {
+	fill: none;
+	/* The dividers' width. */
+	stroke-width: 1;
+	stroke-linecap: round;
+	stroke-linejoin: miter;
+}
+
+.right-sidebar starlight-toc .toc-track path.toc-track-fillet {
+	fill: var(--sl-color-hairline);
+	stroke: none;
+}
+
+.right-sidebar starlight-toc .toc-track path.toc-track-fillet.active {
+	fill: var(--sl-color-accent);
+}
+
+.right-sidebar starlight-toc .toc-track-line {
+	stroke: var(--sl-color-hairline);
+}
+
+.right-sidebar starlight-toc .toc-track-active {
+	stroke: var(--sl-color-accent);
+	transition:
+		stroke-dasharray 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+		stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 0.2s ease;
+}
+
+.right-sidebar starlight-toc a,
+.right-sidebar starlight-toc a[aria-current='true'] {
+	color: var(--sl-color-gray-3);
+	transition: color 0.25s ease;
+}
+
+.right-sidebar starlight-toc a.in-view {
+	color: var(--sl-color-text-accent);
+}
+
+/* ============================================
+   PAGE CHANGES - the page crossfades quickly to the next, in browsers with cross-document view
+   transitions.
+   ============================================ */
+
+@view-transition {
+	navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation: none;
+	}
+}
+
+@supports (width: 1cqw) {
+	[data-has-sidebar] .sl-markdown-content table:not(:where(.not-content *)) {
+		/* max-content, not fit-content: fit-content stops at the text column's width. */
+		width: max-content;
+		max-width: calc(100cqw - 3rem);
+		margin-inline: 0;
+		position: relative;
+		left: 50%;
+		transform: translateX(-50%);
+	}
+}
+
+/* League Spartan's line box sits its letters high, so centering the box leaves the text off
+   center. Trim each label to its cap height and baseline so centering lands on the letters. */
+button[data-open-modal] > span,
+button[data-open-modal] > kbd > kbd {
+	text-box: trim-both cap alphabetic;
+}
+
+@supports not (text-box: trim-both cap alphabetic) {
+	button[data-open-modal] > span,
+	button[data-open-modal] > kbd > kbd {
+		padding-top: 0.12em;
+	}
+}
+
+/* The header frame's joins hang below its bottom edge, where the sidebar lines start. */
+[data-has-sidebar] .header-frame .join {
+	top: 100%;
+}
+
+/* Search: the border lights up in the accent on hover. */
+@media (min-width: 50rem) {
+	button[data-open-modal] {
+		transition: border-color 0.2s ease;
+	}
+
+	button[data-open-modal]:hover {
+		border-color: var(--sl-color-accent);
+	}
+}
+
+/* ============================================
+   CODE COPY BUTTON - a circle with room around the icon. After copying it stretches, in its own
+   colors, to show "Copied!" and a check.
+   ============================================ */
+
+.expressive-code .frame .copy {
+	gap: 0.5rem;
+}
+
+.expressive-code .frame .copy button {
+	width: 2.25rem;
+	height: 2.25rem;
+	/* A pill radius: a circle at rest, still round-ended when it stretches. */
 	border-radius: 999px;
-	/* Wider padding clears the round ends; the negative margin keeps the text in line with its siblings. */
-	padding-inline: 0.75rem;
-	margin-inline-start: -0.25rem;
+}
+
+.expressive-code .frame .copy button::before {
+	border-color: var(--sl-color-hairline);
+	opacity: 1;
+	transition: border-color 0.2s ease;
+}
+
+.expressive-code .frame .copy button::after {
+	/* Padding around the icon. */
+	margin: 0.6rem;
+	transition: background-color 0.2s ease;
+}
+
+.expressive-code .frame .copy button:hover::before {
+	border-color: var(--sl-color-gray-4);
+}
+
+/* The icon sits at the button's right end, so the button can grow leftward around it. */
+.expressive-code .frame .copy button::after {
+	margin: 0;
+	-webkit-mask-size: 1.05rem;
+	mask-size: 1.05rem;
+	-webkit-mask-position: calc(100% - 0.6rem) center;
+	mask-position: calc(100% - 0.6rem) center;
+}
+
+.expressive-code .frame .copy button {
+	transition:
+		width 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+		background-color 0.2s ease,
+		opacity 0.2s ease;
+}
+
+/* Copied: the button stretches, same background and border, with "Copied!" and a check inside. */
+.expressive-code .frame .copy:has(.feedback.show) button {
+	opacity: 1;
+	width: 6.6rem;
+	border-radius: 999px;
+}
+
+.expressive-code .frame .copy:has(.feedback.show) button::after {
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+/* The label, laid over the stretched button, left of the check. */
+.expressive-code .frame .copy .feedback {
+	position: absolute;
+	z-index: 2;
+	inset-inline-end: 2.1rem;
+	/* Trimmed to its letters (League Spartan sits high in its line box) and centered on them, so it
+	   lines up with the check. translate, not transform, so the slide-in keeps transform. */
+	top: 50%;
+	translate: 0 -50%;
+	display: block;
+	line-height: 1;
+	text-box: trim-both cap alphabetic;
+	margin: 0;
+	padding: 0;
+	background: none;
+	border-radius: 0;
+	/* The button's own icon color. */
+	color: var(--ec-frm-inlBtnFg, var(--sl-color-gray-2));
+	font-weight: 600;
+	font-size: var(--sl-text-sm);
+	transform: translateX(0.5rem);
+	transition:
+		opacity 0.2s ease,
+		transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.expressive-code .frame .copy .feedback.show {
+	transform: none;
+	transition-delay: 0.08s;
+}
+
+.expressive-code .frame .copy .feedback::after {
+	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.expressive-code .frame .copy .feedback {
+		transform: none;
+		transition: opacity 0.18s ease;
+	}
+}
+
+/* ============================================
+   HOME HEADER - the docs header's look on the home page (no sidebar): a bar the width of the home
+   content, the search centered in it, a border with rounded bottom corners over a blurred backdrop.
+   ============================================ */
+
+:root:not([data-has-sidebar]) {
+	--home-gutter: max(0px, (100vw - 1080px) / 2);
+	/* A slimmer bar than the docs pages: the home page has no banner to sit over. */
+	--sl-nav-height: 2.75rem;
+}
+
+@media (min-width: 50rem) {
+	:root:not([data-has-sidebar]) {
+		--sl-nav-height: 2.875rem;
+	}
+}
+
+:root:not([data-has-sidebar]) header.header {
+	background-color: transparent;
+	border-bottom-color: transparent;
+	padding-inline: calc(var(--sl-nav-pad-x) + var(--home-gutter));
+}
+
+:root:not([data-has-sidebar]) .header-frame {
+	position: absolute;
+	z-index: -1;
+	inset-block: 0;
+	left: var(--home-gutter);
+	right: var(--home-gutter);
+	background-color: rgb(15 15 15 / 0.72);
+	-webkit-backdrop-filter: blur(8px) saturate(1.4);
+	backdrop-filter: blur(8px) saturate(1.4);
+	border: 1px solid var(--divider-color);
+	border-top: 0;
+	border-radius: 0 0 var(--banner-radius) var(--banner-radius);
+}
+
+@media (min-width: 50rem) {
+	/* Logo left, search centered, icons right, as on the docs pages. */
+	:root:not([data-has-sidebar]) div.header {
+		display: grid;
+		grid-template-columns: 1fr minmax(0, 22rem) 1fr;
+	}
+
+	:root:not([data-has-sidebar]) div.header > .right-group {
+		justify-self: end;
+	}
+
+	:root:not([data-has-sidebar]) div.header > :nth-child(2),
+	:root:not([data-has-sidebar]) div.header > :nth-child(2) site-search,
+	:root:not([data-has-sidebar]) div.header > :nth-child(2) button[data-open-modal] {
+		width: 100%;
+	}
+}
+
+/* Table row lines melt into the table's left and right borders with the dividers' joins: a strip
+   on the first and last cell of each row that has a line under it, masked into a fillet above and
+   below that line. */
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	position: relative;
+}
+
+.sl-markdown-content :is(thead tr, tbody tr:not(:last-child)) > :is(:first-child, :last-child)::after {
+	--r: var(--divider-join);
+	content: '';
+	position: absolute;
+	z-index: 1;
+	/* The cell's bottom line sits just below its padding box: span r above it and r below. */
+	top: calc(100% - var(--r));
+	width: var(--r);
+	height: calc(var(--r) * 2 + 1px);
+	pointer-events: none;
+	background-color: var(--sl-color-hairline);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: var(--r) var(--r);
+	mask-size: var(--r) var(--r);
+	-webkit-mask-position: 0 0, 0 100%;
+	mask-position: 0 0, 0 100%;
+}
+
+.sl-markdown-content :is(thead tr, tbody tr:not(:last-child)) > :first-child::after {
+	left: 0;
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E");
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E");
+}
+
+.sl-markdown-content :is(thead tr, tbody tr:not(:last-child)) > :last-child::after {
+	right: 0;
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C100 100 100 100 0 100H100Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E");
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C100 100 100 100 0 100H100Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C100 0 100 0 100 100V0Z'/%3E%3C/svg%3E");
+}
+
+/* And the inner corners, inside the outline: below its top line and above its bottom line. */
+.sidebar-content li:has(> a[aria-current='page'])::after {
+	--join: 12px;
+	content: '';
+	position: absolute;
+	z-index: 2;
+	left: 0;
+	top: 1px;
+	bottom: 1px;
+	width: var(--join);
+	pointer-events: none;
+	background-color: var(--sl-color-accent);
+	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E");
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0C0 0 0 0 0 100V0Z'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 100 0 100 100 100H0Z'/%3E%3C/svg%3E");
+	-webkit-mask-size: var(--join) var(--join);
+	mask-size: var(--join) var(--join);
+	-webkit-mask-position: 0 0, 0 100%;
+	mask-position: 0 0, 0 100%;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+}
+
+/* First in its group: the line starts at the item, so nothing above it (no fade, no outer join).
+   Last in its group: nothing below. */
+.sidebar-content li:first-child:has(> a[aria-current='page'])::before {
+	top: 0;
+	background: linear-gradient(to bottom, var(--sl-color-accent) calc(100% - var(--fade)), transparent);
+}
+
+.sidebar-content li:last-child:has(> a[aria-current='page'])::before {
+	bottom: 0;
+	background: linear-gradient(to bottom, transparent, var(--sl-color-accent) var(--fade));
+}
+
+.sidebar-content li:first-child:last-child:has(> a[aria-current='page'])::before {
+	background: var(--sl-color-accent);
+}
+
+.sidebar-content li:first-child > a[aria-current='page']::before,
+.sidebar-content li:last-child > a[aria-current='page']::after {
+	display: none;
 }
