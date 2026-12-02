@@ -5,7 +5,10 @@ description: Let a full-circle dial wrap around instead of stopping at the ends.
 
 A dial normally has a start and an end, even a full 360° one. Drag past the end and the thumb stops and [overshoots](/components/overshoot/). With `loop` on there is no wall: turning past the end carries straight on from the start, in either direction, as many times as you like.
 
-<video src="/basics_loop.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/basics_loop.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-loop" data-fixed-size></div></div>
+</div>
 
 Loop is off by default. Turn it on with the `loop` parameter, which every `Dial` overload accepts:
 

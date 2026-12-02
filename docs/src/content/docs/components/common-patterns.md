@@ -7,9 +7,12 @@ Most dials are one of a handful of shapes. Here are the usual ones, ready to cop
 
 ## Full Circle Dial
 
-<video src="/basics_full_circle.webm" autoplay loop muted playsinline></video>
-
 A whole circle starting at 12 o'clock. The thumb can travel all the way around.
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_full_circle.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-full-circle" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 var degree by remember { mutableFloatStateOf(0f) }
@@ -27,9 +30,12 @@ A full circle still has a start and an end: drag past 360° and the thumb stops 
 
 ## Semi-Circle
 
-<video src="/basics_semi_circle.webm" autoplay loop muted playsinline></video>
-
 A half circle across the top of a wide box. `DialLayout.height()` measures the radius against the height instead of the width, so the arc fits the box.
+
+<div class="live-demo live-visual half">
+  <video data-src="/basics_semi_circle.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-semi-circle" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 var degree by remember { mutableFloatStateOf(90f) }
@@ -56,9 +62,12 @@ layout = DialLayout(
 
 ## Stepped Selector
 
-<video src="/basics_stepped.webm" autoplay loop muted playsinline></video>
-
 Fixed stops, like the mode dial on a camera. `interval` makes it snap, and `animateFloatAsState` makes the thumb glide into each stop instead of jumping.
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_stepped.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-stepped" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 var degree by remember { mutableFloatStateOf(90f) }
@@ -76,9 +85,12 @@ Dial(
 
 ## Multi-Rotation
 
-<video src="/basics_multi_rotation.webm" autoplay loop muted playsinline></video>
-
 Past 360°, the default track stacks every finished turn as a fading outer ring. Good for timers, and for fine control over a long range.
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_multi_rotation.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-multi-rotation" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 val sweepDegrees = 360f * 4
@@ -95,9 +107,12 @@ Dial(
 
 ## Programmatic Animation
 
-<video src="/basics_programmatic.webm" autoplay loop muted playsinline></video>
-
 Hold the state with the [state-based API](/components/state-based-api/) and move the dial with `state.animateTo()`.
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_programmatic.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-programmatic" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 val state = rememberDialState()

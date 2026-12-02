@@ -5,7 +5,10 @@ description: Let the dial keep turning after a quick release, and carry that spe
 
 With fling turned on, a quick flick doesn't stop when your finger lifts. The dial keeps the speed it was released at and slows down until it stops. If it reaches either end while still moving, the leftover speed goes into the [overshoot](/components/overshoot/), so a fast fling pushes further past the end than a slow one.
 
-<video src="/fling.webm" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual">
+  <video data-src="/fling.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="fling" data-fixed-size></div></div>
+</div>
 
 Fling is off by default. Turn it on with the `fling` parameter, which every `Dial` overload and every [ready-made dial](/components/ready-made-dials/) accepts:
 

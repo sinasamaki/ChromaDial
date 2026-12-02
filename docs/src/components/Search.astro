@@ -1,0 +1,41 @@
+---
+import Default from '@astrojs/starlight/components/Search.astro';
+---
+
+<Default {...Astro.props}><slot /></Default>
+
+<script>
+	// Light up the ⌘ (or Ctrl) and K keys in the search button while they're held, so the
+	// shortcut shows itself as you press it. Releasing the modifier clears both.
+	const shortcut = document.querySelector('button[data-open-modal] > kbd');
+	const [modKey, kKey] = shortcut ? [...shortcut.querySelectorAll('kbd')] : [];
+
+	if (modKey && kKey) {
+		const isModifier = (e: KeyboardEvent) => e.key === 'Meta' || e.key === 'Control';
+		const modHeld = (e: KeyboardEvent) => e.metaKey || e.ctrlKey;
+		const clear = () => {
+			modKey.classList.remove('pressed');
+			kKey.classList.remove('pressed');
+		};
+
+		window.addEventListener(
+			'keydown',
+			(e) => {
+				if (isModifier(e)) modKey.classList.add('pressed');
+				if (e.key.toLowerCase() === 'k' && modHeld(e)) kKey.classList.add('pressed');
+			},
+			{ capture: true },
+		);
+		window.addEventListener(
+			'keyup',
+			(e) => {
+				// macOS never sends keyup for K while ⌘ is down, so the modifier's release clears both.
+				if (isModifier(e) || !modHeld(e)) clear();
+				else if (e.key.toLowerCase() === 'k') kKey.classList.remove('pressed');
+			},
+			{ capture: true },
+		);
+		window.addEventListener('blur', clear);
+		document.addEventListener('visibilitychange', clear);
+	}
+</script>

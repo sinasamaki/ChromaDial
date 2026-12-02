@@ -39,28 +39,49 @@ internal fun rememberBackgroundBehind(host: HTMLElement): Color {
     return color
 }
 
+/** Calls [onResize] with the element's client size now and whenever it changes. */
+private fun observeSize(element: HTMLElement, onResize: (Int, Int) -> Unit): Unit = js(
+    "(function (el, cb) { cb(el.clientWidth, el.clientHeight); new ResizeObserver(function () { cb(el.clientWidth, el.clientHeight); }).observe(el); })"
+)(element, onResize)
+
+/** Calls [onChange] whenever [element] comes within [margin] of the viewport or leaves it. */
+private fun observeOnScreen(element: HTMLElement, margin: String, onChange: (Boolean) -> Unit): Unit = js(
+    "(function (el, m, cb) { new IntersectionObserver(function (es) { cb(es[es.length - 1].isIntersecting); }, { rootMargin: m }).observe(el); })"
+)(element, margin, onChange)
+
+/** Runs [action] once, the first time [element] comes within 400px of the viewport. */
+internal fun whenNearViewport(element: HTMLElement, action: () -> Unit) {
+    var done = false
+    observeOnScreen(element, "400px") { near -> if (near && !done) { done = true; action() } }
+}
+
+/**
+ * The size of the host's parent (the clip that follows the page layout), in pixels. Read with a
+ * ResizeObserver: it doesn't touch window resize events (see the WebKit note in CLAUDE.md) and,
+ * unlike polling every frame, it leaves Compose idle when nothing moves.
+ */
 @Composable
 internal fun rememberVisibleSize(host: HTMLElement): IntSize {
     val density = LocalDensity.current.density
     var size by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(host) {
-        while (true) {
-            withFrameNanos { }
-            val clip = host.parentElement as? HTMLElement ?: host
-            val next = IntSize((clip.clientWidth * density).toInt(), (clip.clientHeight * density).toInt())
-            if (next != size) size = next
-        }
+        val clip = host.parentElement as? HTMLElement ?: host
+        observeSize(clip) { w, h -> size = IntSize((w * density).toInt(), (h * density).toInt()) }
     }
     return size
+}
+
+/** Whether the host is on screen, so idle demo motion can stop while nobody can see it. */
+@Composable
+internal fun rememberOnScreen(host: HTMLElement): Boolean {
+    var onScreen by remember { mutableStateOf(true) }
+    LaunchedEffect(host) { observeOnScreen(host, "0px") { onScreen = it } }
+    return onScreen
 }
 
 internal fun dropComposeWindowResizeListeners() { js(
     "(function () { if (!window.__chromadialAdd) { window.__chromadialAdd = window.addEventListener; window.addEventListener = function (t, f, o) { if (t === 'resize' && /chromadial-web/.test(new Error().stack || '')) return; return window.__chromadialAdd.call(this, t, f, o); }; } })"
 )() }
-
-internal fun restoreWindowListeners() {
-    js("(function () { if (window.__chromadialAdd) { window.addEventListener = window.__chromadialAdd; window.__chromadialAdd = null; } })")()
-}
 
 @Composable
 internal fun ReadySignal(name: String, onReady: () -> Unit) {

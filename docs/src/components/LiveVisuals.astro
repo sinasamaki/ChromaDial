@@ -1,0 +1,97 @@
+---
+// Loads the Compose for Web bundle and swaps in recordings when it can't run. Included once per page by PageFrame.
+---
+
+<script>
+	// Live Compose for Web visuals: the home page hero and cards, the banner on every docs page and
+	// the demos inside the docs. Nothing shows until a visual reports its first frame, then it fades
+	// in. Visuals mount lazily as they near the screen (see Main.kt). If the browser has no
+	// WebAssembly (Skia needs it), the bundle fails to load, nothing comes up in time, or the bundle
+	// crashes (even after a visual reported ready), each visual's recording plays instead.
+	const READY_TIMEOUT_MS = 15000;
+
+	let crashed = false;
+	let anyReady = false;
+
+	function wrapperOf(host: Element): HTMLElement | null {
+		return host.closest('.live-visual, .dial-container');
+	}
+
+	function liveWrappers(): HTMLElement[] {
+		return [...document.querySelectorAll('[data-chromadial]')]
+			.map(wrapperOf)
+			.filter((w): w is HTMLElement => w !== null);
+	}
+
+	function markReady(name: string) {
+		if (crashed) return;
+		anyReady = true;
+		document.querySelectorAll(`[data-chromadial="${name}"]`).forEach((host) => {
+			const wrapper = wrapperOf(host);
+			if (!wrapper) return;
+			wrapper.classList.remove('live-failed');
+			wrapper.classList.add('live-ready');
+			wrapper.querySelector('video')?.pause();
+		});
+	}
+
+	function markFailed(wrapper: HTMLElement, evenIfReady = false) {
+		if (wrapper.classList.contains('live-failed')) return;
+		if (wrapper.classList.contains('live-ready') && !evenIfReady) return;
+		wrapper.classList.remove('live-ready');
+		wrapper.classList.add('live-failed');
+		const video = wrapper.querySelector('video[data-src]') as HTMLVideoElement | null;
+		if (!video) return;
+		video.src = video.dataset.src ?? '';
+		video.play().catch(() => {});
+	}
+
+	function failAll() {
+		liveWrappers().forEach((w) => markFailed(w));
+	}
+
+	// All visuals share one Compose runtime, so an uncaught exception from it means every
+	// canvas is likely broken (the old Kotlin/Wasm build threw from Skia on each frame in
+	// Safari 27.2 and left them white).
+	// Swap them all to their recordings and take the canvases out so the runtime stops drawing.
+	function onBundleCrash() {
+		if (crashed) return;
+		crashed = true;
+		liveWrappers().forEach((w) => markFailed(w, true));
+		document.querySelectorAll('[data-chromadial]').forEach((host) => host.replaceChildren());
+	}
+
+	function isBundleError(e: ErrorEvent): boolean {
+		const WasmException = (WebAssembly as any)?.Exception;
+		if (WasmException && e.error instanceof WasmException) return true;
+		return /\/web\/|wasm/.test(`${e.filename ?? ''} ${e.message ?? ''}`);
+	}
+
+	function supportsWebAssembly(): boolean {
+		return typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function';
+	}
+
+	function loadLiveVisuals() {
+		if (!supportsWebAssembly()) return failAll();
+		const script = document.createElement('script');
+		script.src = '/web/chromadial-web.js';
+		script.async = true;
+		script.onerror = failAll;
+		window.addEventListener('error', (e) => { if (isBundleError(e)) onBundleCrash(); });
+		document.body.appendChild(script);
+		// Visuals further down the page mount much later, so only give up when nothing at all has
+		// come up: that means the bundle itself is stuck.
+		setTimeout(() => { if (!anyReady) failAll(); }, READY_TIMEOUT_MS);
+	}
+
+	window.addEventListener('chromadial-ready', (e: Event) => markReady((e as CustomEvent).detail));
+
+	const scheduleLoad = () => {
+		const idle = (window as any).requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));
+		idle(loadLiveVisuals);
+	};
+	if (document.querySelector('[data-chromadial]')) {
+		if (document.readyState === 'complete') scheduleLoad();
+		else window.addEventListener('load', scheduleLoad, { once: true });
+	}
+</script>

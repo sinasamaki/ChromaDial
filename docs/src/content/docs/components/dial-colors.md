@@ -20,7 +20,10 @@ Dial(
 
 Leave `colors` out and you get the built-in lime on dark:
 
-<video src="/dial_colors.webm" class="wide" autoplay loop muted playsinline></video>
+<div class="live-demo live-visual wide">
+  <video data-src="/dial_colors.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="dial-colors" data-fixed-size></div></div>
+</div>
 
 ## Colors
 

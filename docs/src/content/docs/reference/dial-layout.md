@@ -73,9 +73,12 @@ Dial(
 
 ### Bottom-anchored gauge
 
-<video src="/layout_gauge.webm" autoplay loop muted playsinline></video>
-
 To sit a gauge on the bottom edge, move the center onto that edge and let the radius fill the whole height, with `radiusFraction = 1f`:
+
+<div class="live-demo live-visual half">
+  <video data-src="/layout_gauge.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="layout-gauge" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 Dial(

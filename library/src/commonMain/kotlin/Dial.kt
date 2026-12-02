@@ -376,7 +376,8 @@ public class DialState(
                 targetValue = target,
                 animationSpec = animationSpec,
             ) {
-                val next = if (looping) wrap(value) else value
+                // A bouncy spec swings past the target; keep degree in range (or wrapped) the whole way.
+                val next = if (looping) wrap(value) else value.coerceIn(degreeRange)
                 degreeState = next
                 onValueChange(next)
             }

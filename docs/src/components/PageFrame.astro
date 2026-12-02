@@ -1,0 +1,313 @@
+---
+// Starlight's PageFrame, plus a live banner across the top of every docs page and the loader for
+// all live Compose visuals. Keep in step with @astrojs/starlight/components/PageFrame.astro.
+import MobileMenuToggle from 'virtual:starlight/components/MobileMenuToggle';
+import LiveVisuals from './LiveVisuals.astro';
+
+const { hasSidebar, id } = Astro.locals.starlightRoute;
+---
+
+<div class="page sl-flex">
+	<header class="header">
+		<div class="header-frame print:hidden" aria-hidden="true">
+			{hasSidebar && <span class="blur-layer" />}
+			{hasSidebar && <span class="join join-sidebar" />}
+			{hasSidebar && <span class="join join-toc" />}
+		</div>
+		<slot name="header" />
+	</header>
+	{
+		hasSidebar && (
+			<>
+				<div class="page-banner live-visual print:hidden">
+					<div class="live-clip">
+						<div class="live-host" data-chromadial="banner" data-topic={id} data-fixed-size />
+					</div>
+				</div>
+				<div class="page-banner-joins print:hidden" aria-hidden="true">
+					<span class="join join-sidebar" />
+					<span class="join join-toc" />
+				</div>
+			</>
+		)
+	}
+	{
+		hasSidebar && (
+			<nav class="sidebar print:hidden" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+				<MobileMenuToggle />
+				<div id="starlight__sidebar" class="sidebar-pane">
+					<div class="sidebar-content sl-flex">
+						<slot name="sidebar" />
+					</div>
+				</div>
+			</nav>
+		)
+	}
+	<div class="main-frame"><slot /></div>
+</div>
+
+<LiveVisuals />
+
+<script>
+	// The header is a blurred strip over the top of the banner. Over the banner's last corner-radius
+	// of travel, the header's frame grows to the banner's bottom edge, so their borders, corners and
+	// joins sit exactly on top of each other; then it stays at header height. No fade, no switch
+	// moment. On desktop the sidebars are sticky (see custom.css); only the phone's fixed table of
+	// contents bar needs --sidebar-top to follow the banner.
+	const root = document.documentElement;
+	const banner = document.querySelector('.page-banner') as HTMLElement | null;
+	const header = document.querySelector('header.header') as HTMLElement | null;
+	const host = banner?.querySelector('.live-host') as HTMLElement | null;
+
+	if (banner && header) {
+		// One fixed host size for the life of the page (see the WebKit note in CLAUDE.md): as wide
+		// as the screen can get, clipped by the banner.
+		if (host) {
+			host.style.width = `${Math.max(screen.width, screen.height, window.innerWidth)}px`;
+			host.style.height = `${banner.offsetHeight + 200}px`;
+		}
+
+		const radius = parseFloat(getComputedStyle(root).getPropertyValue('--banner-radius')) || 24;
+		let queued = false;
+		const update = () => {
+			queued = false;
+			const nav = header.offsetHeight;
+			const bottom = banner.offsetHeight - window.scrollY;
+			const closing = bottom <= nav + radius;
+			root.style.setProperty('--sidebar-top', `${Math.max(nav, bottom)}px`);
+			root.style.setProperty('--header-frame-h', `${closing ? Math.max(nav, bottom) : nav}px`);
+			root.toggleAttribute('data-nav-solid', closing);
+		};
+		const queue = () => {
+			if (!queued) {
+				queued = true;
+				requestAnimationFrame(update);
+			}
+		};
+		update();
+		window.addEventListener('scroll', queue, { passive: true });
+		window.addEventListener('resize', queue);
+	}
+</script>
+
+<script>
+	// "On this page": a line down the left of the list that steps in at square right angles beside
+	// the items nested in a section, each corner's inside filled with the divider joins' fillet. A green stretch of the same line covers every
+	// section on screen, from the first visible to the last, and glides as you scroll (its dash
+	// dash transitions, see .toc-track in custom.css). Those sections' links are lit.
+	const toc = document.querySelector('.right-sidebar starlight-toc nav') as HTMLElement | null;
+	const list = toc?.querySelector(':scope > ul') as HTMLElement | null;
+	const header = document.querySelector('header.header') as HTMLElement | null;
+
+	if (toc && list && header) {
+		const links = [...list.querySelectorAll('a')] as HTMLAnchorElement[];
+		const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+		const depths = links.map((a) => {
+			let d = 0;
+			for (let el = a.parentElement; el && el !== list; el = el.parentElement) if (el.tagName === 'UL') d++;
+			return d;
+		});
+
+		const NS = 'http://www.w3.org/2000/svg';
+		const svg = document.createElementNS(NS, 'svg');
+		svg.classList.add('toc-track');
+		const gray = document.createElementNS(NS, 'path');
+		const green = document.createElementNS(NS, 'path');
+		const grayFillets = document.createElementNS(NS, 'path');
+		const greenFillets = document.createElementNS(NS, 'path');
+		gray.classList.add('toc-track-line');
+		green.classList.add('toc-track-active');
+		grayFillets.classList.add('toc-track-fillet');
+		greenFillets.classList.add('toc-track-fillet', 'active');
+		svg.append(gray, grayFillets, green, greenFillets);
+		toc.appendChild(svg);
+
+		const INDENT = 16; // matches the nested links' extra 1rem
+		// The same radius as the divider joins (--divider-join in custom.css).
+		const RADIUS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--divider-join')) || 18;
+		let total = 0;
+		// Each corner: its fillet's outline and where it sits along the line.
+		let corners: { d: string; at: number }[] = [];
+
+		// Build the stepped path from the links' positions, relative to the nav.
+		const layout = () => {
+			const nav = toc.getBoundingClientRect();
+			// On a half pixel, so the 1px line lands on one pixel column instead of blurring over two.
+			const x0 = list.offsetLeft + 0.5;
+			const boxes = links.map((a) => {
+				const r = a.getBoundingClientRect();
+				return { top: r.top - nav.top, bottom: r.bottom - nav.top };
+			});
+			const xs = depths.map((d) => x0 + d * INDENT);
+			let d = `M ${xs[0]} ${boxes[0].top}`;
+			const steps: { a: number; b: number; y: number }[] = [];
+			for (let i = 0; i < links.length - 1; i++) {
+				if (xs[i] === xs[i + 1]) continue;
+				const y = (boxes[i].bottom + boxes[i + 1].top) / 2;
+				steps.push({ a: xs[i], b: xs[i + 1], y });
+				// Square corners: down, across, down.
+				d += ` L ${xs[i]} ${y} L ${xs[i + 1]} ${y}`;
+			}
+			d += ` L ${xs[xs.length - 1]} ${boxes[boxes.length - 1].bottom}`;
+			gray.setAttribute('d', d);
+			green.setAttribute('d', d);
+			total = gray.getTotalLength();
+
+			// A fillet inside each corner: the area between the two arms and a curve with both control
+			// points on the corner (the divider joins' curve). The first corner of a step opens up
+			// and toward the step; the second opens down and back.
+			let travelled = 0;
+			let prevY = boxes[0].top;
+			corners = [];
+			steps.forEach(({ a, b, y }, k) => {
+				const s = Math.sign(b - a);
+				// Across, a fillet can span the whole step: the step's two fillets sit on opposite
+				// sides of it (above, then below). Along the line it reaches further, up to half the
+				// straight run before the next corner so neighbors never meet.
+				const across = Math.min(RADIUS, Math.abs(b - a));
+				const nextY = k + 1 < steps.length ? steps[k + 1].y : boxes[boxes.length - 1].bottom;
+				const up = Math.min(RADIUS, (y - prevY) / 2);
+				const down = Math.min(RADIUS, (nextY - y) / 2);
+				travelled += y - prevY;
+				corners.push({ d: `M ${a} ${y - up} C ${a} ${y} ${a} ${y} ${a + s * across} ${y} L ${a} ${y} Z`, at: travelled });
+				travelled += Math.abs(b - a);
+				corners.push({ d: `M ${b - s * across} ${y} C ${b} ${y} ${b} ${y} ${b} ${y + down} L ${b} ${y} Z`, at: travelled });
+				prevY = y;
+			});
+			grayFillets.setAttribute('d', corners.map((c) => c.d).join(' '));
+			svg.setAttribute('width', `${x0 + INDENT * (Math.max(...depths) + 1)}`);
+			svg.setAttribute('height', `${list.offsetTop + list.offsetHeight}`);
+			return boxes;
+		};
+
+		// Distance along the path where it first reaches height y.
+		const lengthAt = (y: number) => {
+			let lo = 0;
+			let hi = total;
+			for (let k = 0; k < 24; k++) {
+				const mid = (lo + hi) / 2;
+				if (gray.getPointAtLength(mid).y < y) lo = mid;
+				else hi = mid;
+			}
+			return hi;
+		};
+
+		let boxes = layout();
+		let queued = false;
+		const update = () => {
+			queued = false;
+			const top = header.offsetHeight;
+			const bottom = window.innerHeight;
+			const end = document.documentElement.scrollHeight;
+			const starts = targets.map((t) => (t ? t.getBoundingClientRect().top : Infinity));
+			const visible: number[] = [];
+			starts.forEach((start, i) => {
+				// A section runs from its heading to the next one (the last to the end of the page).
+				const next = starts.slice(i + 1).find((s) => s !== Infinity) ?? end - window.scrollY;
+				if (start < bottom && next > top) visible.push(i);
+			});
+			links.forEach((a, i) => a.classList.toggle('in-view', visible.includes(i)));
+			if (visible.length === 0) {
+				green.style.opacity = '0';
+				greenFillets.setAttribute('d', '');
+				return;
+			}
+			// One dash, as long as the visible stretch, shifted to where it starts. (A leading
+			// zero-length dash would still draw a round cap: a stray dot at the top.)
+			const from = lengthAt(boxes[visible[0]].top);
+			const to = lengthAt(boxes[visible[visible.length - 1]].bottom);
+			green.style.opacity = '1';
+			green.style.strokeDasharray = `${to - from} ${total * 2}`;
+			green.style.strokeDashoffset = `${-from}`;
+			// Corners the green passes through get green fillets.
+			greenFillets.setAttribute('d', corners.filter((c) => c.at > from && c.at < to).map((c) => c.d).join(' '));
+		};
+		const queue = () => {
+			if (!queued) {
+				queued = true;
+				requestAnimationFrame(update);
+			}
+		};
+		update();
+		window.addEventListener('scroll', queue, { passive: true });
+		window.addEventListener('resize', () => {
+			boxes = layout();
+			queue();
+		});
+	}
+</script>
+
+<style>
+	@layer starlight.core {
+		.page {
+			flex-direction: column;
+			min-height: 100vh;
+		}
+
+		.header {
+			z-index: var(--sl-z-index-navbar);
+			position: fixed;
+			inset-inline-start: 0;
+			inset-block-start: 0;
+			width: 100%;
+			height: var(--sl-nav-height);
+			border-bottom: 1px solid var(--sl-color-hairline-shade);
+			padding: var(--sl-nav-pad-y) var(--sl-nav-pad-x);
+			padding-inline-end: var(--sl-nav-pad-x);
+			background-color: var(--sl-color-bg-nav);
+		}
+
+		:global([data-has-sidebar]) .header {
+			padding-inline-end: calc(
+				var(--sl-nav-gap) + var(--sl-nav-pad-x) + var(--sl-menu-button-size)
+			);
+		}
+
+		.sidebar-pane {
+			visibility: var(--sl-sidebar-visibility, hidden);
+			position: fixed;
+			z-index: var(--sl-z-index-menu);
+			inset-block: var(--sl-nav-height) 0;
+			inset-inline-start: 0;
+			width: 100%;
+			background-color: var(--sl-color-black);
+			overflow-y: auto;
+		}
+
+		:global([aria-expanded='true']) ~ .sidebar-pane {
+			--sl-sidebar-visibility: visible;
+		}
+
+		.sidebar-content {
+			height: 100%;
+			min-height: max-content;
+			padding: 1rem var(--sl-sidebar-pad-x) 0;
+			flex-direction: column;
+			gap: 1rem;
+		}
+
+		@media (min-width: 50rem) {
+			.sidebar-content::after {
+				content: '';
+				padding-bottom: 1px;
+			}
+		}
+
+		.main-frame {
+			padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
+			padding-inline-start: var(--sl-content-inline-start);
+		}
+
+		@media (min-width: 50rem) {
+			:global([data-has-sidebar]) .header {
+				padding-inline-end: var(--sl-nav-pad-x);
+			}
+			.sidebar-pane {
+				--sl-sidebar-visibility: visible;
+				width: var(--sl-sidebar-width);
+				background-color: var(--sl-color-bg-sidebar);
+				border-inline-end: 1px solid var(--sl-color-hairline-shade);
+			}
+		}
+	}
+</style>

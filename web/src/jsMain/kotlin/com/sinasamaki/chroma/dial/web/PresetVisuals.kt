@@ -80,50 +80,8 @@ private fun PresetStage(
     sweep: Float,
     content: @Composable (DialState, MutableInteractionSource, Dp) -> Unit,
 ) {
-    val background = rememberBackgroundBehind(host)
-    val visible = rememberVisibleSize(host)
-    val density = LocalDensity.current
     val state = rememberDialState(initialDegree = sweep * initialFraction)
     val interactionSource = remember { MutableInteractionSource() }
-    DemoMotion(state, interactionSource, sweep)
-
-    Box(Modifier.fillMaxSize().background(background))
-    if (visible.width == 0 || visible.height == 0) return
-    val width = with(density) { visible.width.toDp() }
-    val height = with(density) { visible.height.toDp() }
-    Box(Modifier.size(width, height), contentAlignment = Alignment.Center) {
-        content(state, interactionSource, minOf(width, height) - StageInset * 2)
-    }
-}
-
-@Composable
-private fun DemoMotion(state: DialState, interactionSource: MutableInteractionSource, sweep: Float) {
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val paused by rememberUpdatedState(hovered)
-    var lastTouch by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
-
-    LaunchedEffect(interactionSource) {
-        interactionSource.interactions.collect { lastTouch = TimeSource.Monotonic.markNow() }
-    }
-
-    LaunchedEffect(state) {
-        var step = 0
-        delay(1200)
-        while (true) {
-            delay(2200)
-            if (paused || state.isFlinging || lastTouch.elapsedNow().inWholeMilliseconds < 4000) continue
-            try {
-                state.animateTo(
-                    targetDegree = sweep * DemoFractions[step % DemoFractions.size],
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessVeryLow,
-                    ),
-                )
-            } catch (e: CancellationException) {
-                coroutineContext.ensureActive()
-            }
-            step++
-        }
-    }
+    IdleMotion(host, state, interactionSource, sweep, DemoFractions)
+    Stage(host) { size -> content(state, interactionSource, size.minDimension() - StageInset * 2) }
 }

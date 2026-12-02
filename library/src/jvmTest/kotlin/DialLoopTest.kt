@@ -85,6 +85,16 @@ class DialLoopTest {
     }
 
     @Test
+    fun bouncyAnimateToStaysInRange() = runBlocking(FakeClock()) {
+        val s = state(initial = 200f, loop = false, sweep = 270f)
+        val seen = mutableListOf<Float>()
+        s.onValueChange = { s.degree = it; seen += it }
+        s.animateTo(0f, spring(dampingRatio = 0.2f, stiffness = 200f))
+        assertTrue(seen.all { it in 0f..270f }, "left the range: ${seen.filter { it !in 0f..270f }}")
+        assertEquals(0f, s.degree)
+    }
+
+    @Test
     fun animateToTakesTheShortWay() = runBlocking(FakeClock()) {
         val s = state(initial = 350f)
         val seen = mutableListOf<Float>()

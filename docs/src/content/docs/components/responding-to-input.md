@@ -3,9 +3,12 @@ title: Responding to Input
 description: React to drag, hover, and release events from the Dial.
 ---
 
-<video src="/input_interaction.webm" autoplay loop muted playsinline></video>
-
 A dial reports what the user is doing the standard Compose way: an `InteractionSource` for dragging and hovering, `onDegreeChange` while the value moves, and `onDegreeChangeFinished` when it's done.
+
+<div class="live-demo live-visual">
+  <video data-src="/input_interaction.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="input-interaction" data-fixed-size></div></div>
+</div>
 
 ## Dragging and hovering
 

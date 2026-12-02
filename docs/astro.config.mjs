@@ -12,6 +12,8 @@ export default defineConfig({
 			components: {
 				ThemeSelect: './src/components/ThemeSelect.astro',
 				Hero: './src/components/Hero.astro',
+				Search: './src/components/Search.astro',
+				PageFrame: './src/components/PageFrame.astro',
 			},
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/sinasamaki/ChromaDial' }],
 			sidebar: [

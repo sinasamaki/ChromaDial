@@ -51,22 +51,22 @@ Always `0f..sweepDegrees`.
 
 ## Configuration
 
-These mirror the `Dial` parameters of the same name.
+These mirror the `Dial` parameters of the same name, with the same types.
 
-| Property | Type | What it is |
-|----------|------|------------|
-| `startDegrees` | `Float` | Screen angle where `degree` is `0f` |
-| `sweepDegrees` | `Float` | How far the dial can turn |
-| `interval` | `Float` | Degrees between snap points, `0f` for none. `steps` on `Dial` is turned into this |
-| `layout` | `DialLayout` | How the radius and center are worked out |
-| `valueRange` | `ClosedFloatingPointRange<Float>` | Range that `mappedValue` maps to |
-| `clockwise` | `Boolean` | Direction of travel |
-| `enabled` | `Boolean` | Whether drags are accepted |
-| `loop` | `Boolean` | Whether the dial wraps around at the ends |
-| `fling` | `DialFling?` | Momentum after a quick release, or `null` |
-| `overshootDecay` | `Float` | How much a drag past the end is dampened |
-| `overshootAnimationSpec` | `AnimationSpec<Float>` | How it springs back after an overshoot |
-| `onDegreeChangeFinished` | `(() -> Unit)?` | Called once the dial settles after a drag |
+| Property | What it is |
+|----------|------------|
+| `startDegrees` | Screen angle where `degree` is `0f` |
+| `sweepDegrees` | How far the dial can turn |
+| `interval` | Degrees between snap points, `0f` for none. `steps` on `Dial` is turned into this |
+| `layout` | How the radius and center are worked out |
+| `valueRange` | Range that `mappedValue` maps to |
+| `clockwise` | Direction of travel |
+| `enabled` | Whether drags are accepted |
+| `loop` | Whether the dial wraps around at the ends |
+| `fling` | Momentum after a quick release, or `null` |
+| `overshootDecay` | How much a drag past the end is dampened |
+| `overshootAnimationSpec` | How it springs back after an overshoot |
+| `onDegreeChangeFinished` | Called once the dial settles after a drag |
 
 ## Layout
 

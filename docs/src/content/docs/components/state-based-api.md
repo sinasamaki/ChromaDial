@@ -35,8 +35,6 @@ Dial(
 
 ## Moving the dial from code
 
-<video src="/basics_programmatic.webm" autoplay loop muted playsinline></video>
-
 `animateTo` is a suspend function that moves the thumb to a degree:
 
 ```kotlin
@@ -46,6 +44,11 @@ Button(onClick = { scope.launch { state.animateTo(0f) } }) {
     Text("Reset")
 }
 ```
+
+<div class="live-demo live-visual">
+  <video data-src="/basics_programmatic.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-programmatic" data-fixed-size></div></div>
+</div>
 
 It uses a spring by default. Pass any `animationSpec` for a different feel:
 
