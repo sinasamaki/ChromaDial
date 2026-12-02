@@ -21,3 +21,4 @@ rootProject.name = "ChromaDial"
 include(":library")
 include(":sample")
 include(":recordings")
+include(":web")

@@ -25,6 +25,12 @@ fun Sample() {
             verticalArrangement = Arrangement.spacedBy(64.dp)
         ) {
             item {
+                FlingDial()
+            }
+            item {
+                LoopDial()
+            }
+            item {
                 ProgressGaugeDial()
             }
             item {

@@ -3,7 +3,7 @@ title: Dial Basics
 description: Get started with the Dial component.
 ---
 
-The `Dial` is a circular draggable control. Users spin it by dragging along its circumference, and you get back a degree value you can use however you like — to control volume, pick a temperature, set a timer, or anything in between.
+A `Dial` is a thumb that the user drags around an arc. You get back a degree, and what it controls is up to you.
 
 ## Your first Dial
 
@@ -17,49 +17,52 @@ Dial(
 )
 ```
 
-`Dial` is a controlled component — you own the state. Pass the current `degree` in, receive updates via `onDegreeChange`, and store the new value yourself.
+This is a controlled component: you own the state. The dial reports each new degree through `onDegreeChange`, and only moves once you store it.
 
 ## Shaping the arc
 
-<video src="/basics_arc_shape.webm" autoplay loop muted playsinline></video>
+`startDegrees` is the screen angle where `degree` is `0f`. Read it like a clock: `0f` is 12 o'clock, `90f` is 3, `180f` is 6 and `270f` is 9. `sweepDegrees` is how far the user can turn from there. It defaults to a full `360f`, and can go past it for dials that turn several times.
 
-Two parameters control where the dial sits on screen and how far it sweeps:
-
-- **`startDegrees`** — the screen angle where `degree = 0`. Think of a clock: `0f` is 12 o'clock, `90f` is 3 o'clock, `180f` is 6 o'clock, `270f` is 9 o'clock.
-- **`sweepDegrees`** — how many degrees the user can rotate from the start to the end. Defaults to `360f`. Can exceed 360 for multi-rotation dials.
+<div class="live-demo live-visual">
+  <video data-src="/basics_arc_shape.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-arc-shape" data-fixed-size></div></div>
+</div>
 
 ```kotlin
 Dial(
     degree = degree,
     onDegreeChange = { degree = it },
-    startDegrees = 225f,   // starts at ~7 o'clock
-    sweepDegrees = 270f,   // sweeps ¾ of the way around
+    startDegrees = 225f,   // about 7:30
+    sweepDegrees = 270f,   // three quarters of the way around
 )
 ```
 
 ## Snapping
 
-<video src="/basics_snapping.webm" autoplay loop muted playsinline></video>
+Rotation is continuous by default. Give it `interval` or `steps` and it snaps:
 
-By default the rotation is continuous. Use `interval` or `steps` to add discrete snap points:
+<div class="live-demo live-visual">
+  <video data-src="/basics_snapping.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-snapping" data-fixed-size></div></div>
+</div>
 
 ```kotlin
-interval = 15f   // snaps every 15°
+interval = 15f   // a stop every 15°
 steps = 12       // 12 evenly spaced stops across the sweep
 ```
 
-`steps` is handy when you know how many positions you need. `interval` is handy when you care about the spacing between them. Setting both? `steps` wins.
+Use `steps` when you know how many positions you want, and `interval` when you care about the spacing. If you set both, `steps` wins. The end of the sweep is always a stop, even when the interval doesn't divide it evenly.
 
 ## Reading the value
 
-<video src="/basics_mapped_value.webm" autoplay loop muted playsinline></video>
+`degree` is the raw angle, from `0f` to `sweepDegrees`. Two readings on `DialState` are usually handier: `value` runs from `0f` to `1f` across the sweep, and `mappedValue` rescales it into a `valueRange` you pick.
 
-`degree` is the raw angle from `0` to `sweepDegrees`. Two derived readings are usually more convenient:
+<div class="live-demo live-visual">
+  <video data-src="/basics_mapped_value.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-mapped-value" data-fixed-size></div></div>
+</div>
 
-- **`value`** — normalized `0f..1f` across the sweep
-- **`mappedValue`** — `value` rescaled into a `valueRange` you choose (temperature, volume, percent…)
-
-Both live on `DialState`. The simplest way to read them outside the dial is the [state-based API](/components/state-based-api/), where you hold the state yourself:
+The easiest way to read them outside the dial is to hold the state yourself, with the [state-based API](/components/state-based-api/):
 
 ```kotlin
 val state = rememberDialState()
@@ -73,17 +76,20 @@ Dial(
 Text("${state.mappedValue.toInt()}°C")
 ```
 
-Inside a custom `thumb` or `track`, the same `state` is handed to you — so you can render the value right on the dial. See [Custom Thumb & Track](/components/customization/).
+A custom `thumb` or `track` is handed the same `state`, so you can also draw the value right on the dial. See [Custom Thumb & Track](/components/customization/).
 
 ## Counterclockwise
 
-<video src="/basics_counterclockwise.webm" autoplay loop muted playsinline></video>
+Set `clockwise = false` and the thumb travels the other way. `degree`, `value` and `startDegrees` mean the same thing as before.
 
-Set `clockwise = false` and the thumb moves the other way. Everything else — `degree`, `value`, `startDegrees` — behaves the same.
+<div class="live-demo live-visual">
+  <video data-src="/basics_counterclockwise.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-counterclockwise" data-fixed-size></div></div>
+</div>
 
 ## Sizing and position
 
-By default the dial is centered in its bounds and its radius is half the **width**. Pass a `layout` to change that — base the radius on height, shrink it to leave room for labels, or move the center (handy for gauges anchored to the bottom edge):
+The dial is centered in its bounds, and its radius is half the width. Pass a `layout` to measure the radius against the height, shrink it to make room for labels, or move the center:
 
 ```kotlin
 Dial(
@@ -92,21 +98,12 @@ Dial(
     modifier = Modifier.size(200.dp, 110.dp),
     startDegrees = 270f,
     sweepDegrees = 180f,
-    layout = DialLayout.height(),   // radius from height instead of width
+    layout = DialLayout.height(),   // radius from the height, not the width
 )
 ```
 
-See [DialLayout](/reference/dial-layout/) for `radiusFraction` and custom `center` positioning.
+[DialLayout](/reference/dial-layout/) has the details, including a gauge anchored to the bottom edge.
 
 ## Disabling the dial
 
-Set `enabled = false` to make the dial non-interactive. It still renders, but ignores drag input and hides the pointer cursor.
-
-## What's next
-
-- [Common Patterns](/components/common-patterns/) — full circle, semi-circle, stepped, multi-rotation, and more
-- [Default Dial Colors](/components/dial-colors/) — customizing colors with `DialColors`
-- [Custom Thumb & Track](/components/customization/) — full visual control with composable slots
-- [State-based API](/components/state-based-api/) — manage state externally for programmatic animation
-- [Overshoot](/components/overshoot/) — the rubber-band effect at the limits
-- [Responding to Input](/components/responding-to-input/) — react to drag, hover, and release events
+`enabled = false` keeps the dial on screen but ignores drags, and drops the hand cursor on desktop.

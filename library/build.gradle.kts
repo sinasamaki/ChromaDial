@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "com.sinasamaki"
-version = "1.0.0-Alpha11"
+version = "1.0.0-Alpha12"
 
 kotlin {
     // Enable explicit API mode for better library design
@@ -39,7 +39,9 @@ kotlin {
     iosX64()
     iosArm64()
     iosSimulatorArm64()
-//    linuxX64()
+    js(IR) {
+        browser()
+    }
     wasmJs {
         browser()
     }

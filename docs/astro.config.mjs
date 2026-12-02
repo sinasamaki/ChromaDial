@@ -12,6 +12,8 @@ export default defineConfig({
 			components: {
 				ThemeSelect: './src/components/ThemeSelect.astro',
 				Hero: './src/components/Hero.astro',
+				Search: './src/components/Search.astro',
+				PageFrame: './src/components/PageFrame.astro',
 			},
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/sinasamaki/ChromaDial' }],
 			sidebar: [
@@ -26,11 +28,14 @@ export default defineConfig({
 					label: 'Components',
 					items: [
 						{ label: 'Dial Basics', slug: 'components/dial-basics' },
+						{ label: 'Ready-made Dials', slug: 'components/ready-made-dials' },
 						{ label: 'Default Dial Colors', slug: 'components/dial-colors' },
 						{ label: 'Custom Thumb & Track', slug: 'components/customization' },
 						{ label: 'State-based API', slug: 'components/state-based-api' },
 						{ label: 'Common Patterns', slug: 'components/common-patterns' },
 						{ label: 'Overshoot', slug: 'components/overshoot' },
+						{ label: 'Fling', slug: 'components/fling' },
+						{ label: 'Loop', slug: 'components/loop' },
 						{ label: 'Responding to Input', slug: 'components/responding-to-input' },
 					],
 				},

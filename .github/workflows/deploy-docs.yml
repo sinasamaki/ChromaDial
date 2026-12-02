@@ -18,6 +18,15 @@ jobs:
     steps:
       - name: Checkout your repository using git
         uses: actions/checkout@v5
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build Compose for Web visuals into docs/public/web
+        run: ./gradlew :web:syncDocs
       - name: Install, build, and upload your site
         uses: withastro/action@v5
         with:

@@ -3,13 +3,16 @@ title: Responding to Input
 description: React to drag, hover, and release events from the Dial.
 ---
 
-<video src="/input_interaction.webm" autoplay loop muted playsinline></video>
+A dial reports what the user is doing the standard Compose way: an `InteractionSource` for dragging and hovering, `onDegreeChange` while the value moves, and `onDegreeChangeFinished` when it's done.
 
-The `Dial` reports interaction through standard Compose channels: a `MutableInteractionSource` for drag/hover state, `onDegreeChange` for live values, and `onDegreeChangeFinished` for the release.
+<div class="live-demo live-visual">
+  <video data-src="/input_interaction.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="input-interaction" data-fixed-size></div></div>
+</div>
 
-## Detecting drag and hover
+## Dragging and hovering
 
-Pass a `MutableInteractionSource` to observe the dial's interaction state:
+Pass a `MutableInteractionSource` and collect from it like any other component:
 
 ```kotlin
 val interactionSource = remember { MutableInteractionSource() }
@@ -25,17 +28,15 @@ Dial(
 Text(
     text = when {
         isDragging -> "Dragging"
-        isHovered  -> "Hovering"
-        else       -> "Idle"
+        isHovered -> "Hovering"
+        else -> "Idle"
     }
 )
 ```
 
-This is standard Compose `InteractionSource` — anything that works there works here.
+## When the user lets go
 
-## Reacting when the user releases
-
-`onDegreeChangeFinished` fires once when the user lifts their finger or releases the mouse button:
+`onDegreeChangeFinished` fires once per drag, with the final value:
 
 ```kotlin
 Dial(
@@ -47,11 +48,11 @@ Dial(
 )
 ```
 
-This is useful for triggering side effects — saving preferences, snapping with a custom animation, or logging — without firing on every intermediate drag position.
+It's the place for anything that shouldn't run on every frame of a drag, like saving a setting. With a [fling](/components/fling/), it waits until the dial stops spinning.
 
-## Animating snapped positions
+## Gliding between stops
 
-When using `interval` or `steps`, you often want the thumb to visually snap rather than jump. Animate `degree` with `animateFloatAsState` and let `onDegreeChange` update the underlying state:
+With `interval` or `steps`, the thumb jumps from stop to stop. To make it glide, animate the degree you pass in and keep the real one in state:
 
 ```kotlin
 var degree by remember { mutableFloatStateOf(0f) }
@@ -70,11 +71,11 @@ Dial(
 )
 ```
 
-The `degree` state holds the snapped target; `animatedDegree` smoothly chases it.
+`degree` holds the stop and `animatedDegree` chases it.
 
 ## Disabling the dial
 
-Set `enabled = false` to make the dial non-interactive. It still renders normally, but ignores drag input and hides the hand cursor on desktop.
+`enabled = false` keeps the dial on screen but ignores drags, and drops the hand cursor on desktop:
 
 ```kotlin
 Dial(

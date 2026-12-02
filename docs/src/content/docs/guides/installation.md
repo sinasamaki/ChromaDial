@@ -3,29 +3,26 @@ title: Installation
 description: How to add ChromaDial to your Compose Multiplatform project.
 ---
 
-## Gradle Setup
-
-Add the ChromaDial dependency to your `build.gradle.kts`:
+ChromaDial is on Maven Central. Add it to your `build.gradle.kts`:
 
 ```kotlin
-implementation("com.sinasamaki:chroma-dial:1.0.0-Alpha4")
+implementation("com.sinasamaki:chroma-dial:1.0.0-Alpha12")
 ```
 
-## Import
-
-Once installed, import the Dial component:
+In a multiplatform project, it goes in `commonMain.dependencies`. Everything lives in one package:
 
 ```kotlin
 import com.sinasamaki.chroma.dial.Dial
 import com.sinasamaki.chroma.dial.DialColors
-import com.sinasamaki.chroma.dial.DialState
-import com.sinasamaki.chroma.dial.rememberDialState
 import com.sinasamaki.chroma.dial.DialLayout
+import com.sinasamaki.chroma.dial.rememberDialState
 ```
 
-## Next Steps
+## About the colors in these docs
 
-Now that you have ChromaDial installed, learn how to use it:
+The examples use Tailwind color names like `Blue500` and `Zinc700`. ChromaDial uses that palette inside, but it doesn't export it, so define the ones you need or use your own:
 
-- [Dial Basics](/components/dial-basics/) - Understand the Dial component parameters
-- [Customization](/components/customization/) - Create custom thumb and track designs
+```kotlin
+val Blue500 = Color(0xFF2B7FFF)
+val Zinc700 = Color(0xFF3F3F46)
+```

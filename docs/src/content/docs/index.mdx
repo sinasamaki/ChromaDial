@@ -1,9 +1,9 @@
 ---
 title: ChromaDial
-description: A customizable circular dial/knob component for Compose Multiplatform.
+description: Circular dials and knobs for Compose Multiplatform.
 template: splash
 hero:
-  tagline: Beautiful & customizable circular dial components for Compose Multiplatform
+  tagline: Circular dials and knobs for Compose Multiplatform
   actions:
     - text: Get Started
       link: /guides/introduction/
@@ -18,26 +18,35 @@ hero:
   <div class="bento-grid">
 
     <div class="bento-card">
-      <video class="bento-video" src="/bento_default.webm" autoplay loop muted playsinline></video>
+      <div class="bento-video live-visual">
+        <video class="bento-video" data-src="/preset_material.webm" muted loop playsinline preload="none"></video>
+        <div class="live-clip"><div class="live-host" data-chromadial="preset-material" data-fixed-size></div></div>
+      </div>
       <div class="bento-content">
         <h3>Ready Out of the Box</h3>
-        <p>Drop in a single composable and get a beautiful, interactive dial on Android, iOS, Desktop, and Web — no configuration needed.</p>
+        <p>One composable gives you a working dial on Android, iOS, desktop and web. Three finished designs are there when you want more.</p>
       </div>
     </div>
 
     <div class="bento-card">
-      <video class="bento-video" src="/bento_draw_utilities.webm" autoplay loop muted playsinline></video>
+      <div class="bento-video live-visual">
+        <video class="bento-video" data-src="/preset_progress_gauge.webm" muted loop playsinline preload="none"></video>
+        <div class="live-clip"><div class="live-host" data-chromadial="preset-progress-gauge" data-fixed-size></div></div>
+      </div>
       <div class="bento-content">
-        <h3>Fully Customizable</h3>
-        <p>Replace thumb and track with any composable. Use built-in draw utilities to place ticks, labels, and indicators anywhere along the arc.</p>
+        <h3>Draw It Your Way</h3>
+        <p>Swap the thumb and track for any composable. Drawing helpers place ticks, labels and indicators anywhere along the arc.</p>
       </div>
     </div>
 
     <div class="bento-card">
-      <video class="bento-video" src="/bento_overshoot.webm" autoplay loop muted playsinline></video>
+      <div class="bento-video live-visual">
+        <video class="bento-video" data-src="/preset_temperature.webm" muted loop playsinline preload="none"></video>
+        <div class="live-clip"><div class="live-host" data-chromadial="preset-temperature" data-fixed-size></div></div>
+      </div>
       <div class="bento-content">
-        <h3>Delightful Details</h3>
-        <p>Built-in overshoot and spring-back, step snapping, programmatic animation, and interaction source for haptic-ready feedback.</p>
+        <h3>Feels Physical</h3>
+        <p>Drag past the end and it stretches, then springs back. Flick it and it keeps spinning. It snaps to steps and animates from code.</p>
       </div>
     </div>
 
@@ -53,7 +62,7 @@ Dial(
     degree = degree,
     onDegreeChange = { degree = it },
     modifier = Modifier.size(200.dp),
-    startDegrees = 0f,
-    sweepDegrees = 360f,
 )
 ```
+
+That's a full-circle dial with the default lime-on-dark look. The [introduction](/guides/introduction/) covers the rest.

@@ -1,34 +1,29 @@
 ---
 title: State-based API
-description: Manage dial state externally for programmatic control and animation.
+description: Hold the dial's state yourself to read it anywhere and move it from code.
 ---
 
-The stateless `Dial` overloads (`degree` + `onDegreeChange`) are great for simple cases. When you need to read state properties from outside the composable, or drive the dial programmatically, use `rememberDialState` instead.
-
-## Creating state
-
-`rememberDialState` only holds the dial's position. All configuration lives on the `Dial`
-composable, which applies it onto the state in place — so changing config never recreates the
-state or resets the current `degree`.
+The controlled `Dial`, with `degree` and `onDegreeChange`, is enough until you want to read the value somewhere else or move the dial from code. Then hold a `DialState`:
 
 ```kotlin
 val state = rememberDialState(initialDegree = 0f)
-```
 
-Pass the state to either `Dial` overload, alongside the configuration:
-
-```kotlin
-// With default colors
 Dial(
     state = state,
-    startDegrees = 180f,
-    sweepDegrees = 275f,
-    interval = 15f,
+    sweepDegrees = 270f,
     valueRange = 0f..100f,
-    colors = DialColors.default(),
 )
 
-// With custom composables
+Text("${state.mappedValue.toInt()}")
+```
+
+Dragging writes `state.degree` directly, so `state.value` and `state.mappedValue` are always current, anywhere you can see `state`. If you also want a callback, pass `onDegreeChange`.
+
+The state only holds the position. Everything else (sweep, snapping, range, direction) is passed to `Dial`, which applies it onto the state each time it composes. Changing any of it never resets the dial.
+
+The custom overload takes the same state:
+
+```kotlin
 Dial(
     state = state,
     startDegrees = 180f,
@@ -38,27 +33,24 @@ Dial(
 )
 ```
 
-Dragging the dial writes `state.degree` directly, so you can read `state.value` /
-`state.mappedValue` back anywhere. If you also want a callback, pass `onDegreeChange`.
+## Moving the dial from code
 
-## Programmatic animation
-
-<video src="/basics_programmatic.webm" autoplay loop muted playsinline></video>
-
-`state.animateTo()` is a suspend function that smoothly moves the thumb to any target degree:
+`animateTo` is a suspend function that moves the thumb to a degree:
 
 ```kotlin
-val state = rememberDialState()
 val scope = rememberCoroutineScope()
-
-Dial(state = state, sweepDegrees = 360f)
 
 Button(onClick = { scope.launch { state.animateTo(0f) } }) {
     Text("Reset")
 }
 ```
 
-You can pass a custom `animationSpec`:
+<div class="live-demo live-visual">
+  <video data-src="/basics_programmatic.webm" muted loop playsinline preload="none"></video>
+  <div class="live-clip"><div class="live-host" data-chromadial="basics-programmatic" data-fixed-size></div></div>
+</div>
+
+It uses a spring by default. Pass any `animationSpec` for a different feel:
 
 ```kotlin
 state.animateTo(
@@ -67,37 +59,29 @@ state.animateTo(
 )
 ```
 
-## Reading state outside the dial
+A drag or a new `animateTo` interrupts one that's still running, and so does a [fling](/components/fling/).
 
-Because `state` is held in your composable scope, you can read any of its properties anywhere — not just inside `thumb` or `track`:
+## Parameters
 
-```kotlin
-val state = rememberDialState()
+`rememberDialState` takes one: `initialDegree`, `0f` by default. It's clamped to the sweep once `Dial` applies its config.
 
-Dial(state = state, sweepDegrees = 360f, valueRange = 0f..100f)
-
-Text("Current value: ${state.mappedValue.toInt()}")
-```
-
-## `rememberDialState` parameters
+Everything else goes on `Dial`:
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `initialDegree` | `0f` | Starting rotation angle (clamped to the sweep once `Dial` applies its config) |
-
-Everything else is configured on the `Dial` composable, not on the state:
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `sweepDegrees` | `360f` | Total rotatable range |
-| `startDegrees` | `0f` | Screen angle where `degree = 0` |
-| `interval` | `0f` | Degrees between snap points (`0` = continuous) |
-| `steps` | `0` | Number of snap stops (overrides `interval` when `> 0`) |
-| `layout` | `DialLayout()` | How radius/center are derived from constraints |
+| `startDegrees` | `0f` | Screen angle where `degree` is `0f` |
+| `sweepDegrees` | `360f` | How far the dial can turn |
+| `interval` | `0f` | Degrees between snap points, `0f` for none |
+| `steps` | `0` | Number of evenly spaced stops. Wins over `interval` when set |
+| `layout` | `DialLayout()` | How the radius and center are worked out. See [DialLayout](/reference/dial-layout/) |
 | `valueRange` | `0f..1f` | Range that `mappedValue` maps to |
-| `clockwise` | `true` | Rotation direction |
-| `enabled` | `true` | Whether drag input is accepted |
-| `onDegreeChange` | `null` | Called with the new degree as the dial is dragged |
-| `onDegreeChangeFinished` | `null` | Called when the user releases the dial |
+| `clockwise` | `true` | Direction of travel |
+| `enabled` | `true` | Whether drags are accepted |
+| `overshootDecay` | `0.5f` | How much a drag past the end is dampened. See [Overshoot](/components/overshoot/) |
+| `overshootAnimationSpec` | `spring()` | How it springs back after an overshoot |
+| `fling` | `null` | Momentum after a quick release. See [Fling](/components/fling/) |
+| `loop` | `false` | Wrap around instead of stopping at the ends. See [Loop](/components/loop/) |
+| `onDegreeChange` | `null` | Called with each new degree |
+| `onDegreeChangeFinished` | `null` | Called once the dial settles after a drag |
 
-See [DialState reference](/reference/dial-state/) for a full description of all state properties.
+Every property on the state is in the [DialState reference](/reference/dial-state/).
