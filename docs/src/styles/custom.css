@@ -1074,16 +1074,90 @@ button[data-open-modal] > kbd > kbd {
 		opacity 0.2s ease;
 }
 
-/* Copied: the button stretches, same background and border, with "Copied!" and a check inside. */
+/* Copied: the button stretches, with "Copied!" and a check inside, and an accent glow rises on its
+   right end, fading to the plain gray to the left. The copy icon slides out left as the check
+   slides in from the right; going back, they swap the other way. Stretch, glow and icons all start
+   together and settle at their own pace. */
+@property --copy-glow {
+	syntax: '<color>';
+	inherits: false;
+	initial-value: transparent;
+}
+
 .expressive-code .frame .copy:has(.feedback.show) button {
 	opacity: 1;
 	width: 6.6rem;
 	border-radius: 999px;
 }
 
+/* The glow lives on the border layer, which already follows the pill's shape. */
+.expressive-code .frame .copy button::before {
+	--copy-glow: transparent;
+	background-image: linear-gradient(to left, var(--copy-glow), transparent 85%);
+	transition:
+		border-color 0.2s ease,
+		--copy-glow 0.5s ease;
+}
+
+.expressive-code .frame .copy:has(.feedback.show) button::before {
+	--copy-glow: color-mix(in srgb, var(--sl-color-accent) 30%, transparent);
+	border-color: color-mix(in srgb, var(--sl-color-accent) 35%, var(--sl-color-hairline));
+}
+
+/* Hover: no gray fill, a fainter version of the copied glow instead. */
+.expressive-code .frame .copy button:is(:hover, :focus-visible, :active) div {
+	opacity: 0;
+}
+
+.expressive-code .frame .copy button:is(:hover, :focus-visible)::before {
+	--copy-glow: color-mix(in srgb, var(--sl-color-accent) 16%, transparent);
+}
+
+/* The copy icon. */
+.expressive-code .frame .copy button::after {
+	transition:
+		opacity 0.22s ease,
+		transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .expressive-code .frame .copy:has(.feedback.show) button::after {
-	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+	opacity: 0;
+	transform: translateX(-0.45rem);
+}
+
+/* The whole control is clipped to the pill (its box is the button plus a 0.5rem gap on the left),
+   so the check can slide in from the pill's edge without showing outside it. */
+.expressive-code .frame .copy {
+	clip-path: inset(0 0 0 0.5rem round 999px);
+}
+
+/* The check, in the copy icon's spot at the button's right end. It moves with transform alone, so
+   the slide and the grow stay smooth at any size. */
+.expressive-code .frame .copy::after {
+	content: '';
+	position: absolute;
+	z-index: 3;
+	top: calc(50% - 0.525rem);
+	right: 0.6rem;
+	width: 1.05rem;
+	height: 1.05rem;
+	pointer-events: none;
+	background-color: var(--ec-frm-inlBtnFg, var(--sl-color-gray-2));
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") no-repeat center / contain;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") no-repeat center / contain;
+	opacity: 0;
+	transform: translateX(1.1rem) scale(0.52);
+	/* Stays on its own layer, so it isn't redrawn on different pixels (a visible snap) when the
+	   animation ends. */
+	will-change: transform;
+	transition:
+		opacity 0.22s ease,
+		transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.expressive-code .frame .copy:has(.feedback.show)::after {
+	opacity: 1;
+	transform: translateX(0) scale(1);
 }
 
 /* The label, laid over the stretched button, left of the check. */
@@ -1114,7 +1188,6 @@ button[data-open-modal] > kbd > kbd {
 
 .expressive-code .frame .copy .feedback.show {
 	transform: none;
-	transition-delay: 0.08s;
 }
 
 .expressive-code .frame .copy .feedback::after {
@@ -1122,8 +1195,10 @@ button[data-open-modal] > kbd > kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.expressive-code .frame .copy .feedback {
-		transform: none;
+	.expressive-code .frame .copy .feedback,
+	.expressive-code .frame .copy::after,
+	.expressive-code .frame .copy button::after {
+		transform: none !important;
 		transition: opacity 0.18s ease;
 	}
 }
@@ -1135,14 +1210,6 @@ button[data-open-modal] > kbd > kbd {
 
 :root:not([data-has-sidebar]) {
 	--home-gutter: max(0px, (100vw - 1080px) / 2);
-	/* A slimmer bar than the docs pages: the home page has no banner to sit over. */
-	--sl-nav-height: 2.75rem;
-}
-
-@media (min-width: 50rem) {
-	:root:not([data-has-sidebar]) {
-		--sl-nav-height: 2.875rem;
-	}
 }
 
 :root:not([data-has-sidebar]) header.header {
