@@ -6,7 +6,7 @@ description: How to add ChromaDial to your Compose Multiplatform project.
 ChromaDial is on Maven Central. Add it to your `build.gradle.kts`:
 
 ```kotlin
-implementation("com.sinasamaki:chroma-dial:1.0.0-Alpha11")
+implementation("com.sinasamaki:chroma-dial:1.0.0-Alpha12")
 ```
 
 In a multiplatform project, it goes in `commonMain.dependencies`. Everything lives in one package:

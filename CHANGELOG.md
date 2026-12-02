@@ -7,6 +7,8 @@ any Alpha release. Migration notes are called out per entry.
 
 ## [Unreleased]
 
+## [1.0.0-Alpha12] — 2026-12-02
+
 ### Added
 
 - **Fling.** New `fling: DialFling?` parameter on every `Dial` overload, `null` (off) by default.
@@ -26,6 +28,16 @@ any Alpha release. Migration notes are called out per entry.
 - **Ready-made dials.** `MaterialDial`, `ProgressGaugeDial` and `TemperatureDial`, each with a
   matching `*Colors` class. Fixed geometry; take `state`, `valueRange`, `interval`, `enabled`,
   `fling`, callbacks and colors.
+
+### Fixed
+
+- A bouncy `animateTo` (a spring that overshoots) no longer pushes `degree` outside the dial's
+  range mid-animation. Intermediate values are clamped, or wrapped when `loop` is on.
+
+### Docs
+
+- Docs pages open with live Compose banners, and the recorded videos are now live demos you can
+  drag. The web visuals build with Kotlin/JS, which also fixes them showing white in Safari.
 
 ## [1.0.0-Alpha11] — 2026-08-26
 

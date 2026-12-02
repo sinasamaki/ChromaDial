@@ -529,7 +529,7 @@ private val installCode = codeOnly(
     600.dp,
     listOf(
         "// build.gradle.kts",
-        "implementation(\"com.sinasamaki:chroma-dial:1.0.0-Alpha11\")",
+        "implementation(\"com.sinasamaki:chroma-dial:1.0.0-Alpha12\")",
         "",
         "import com.sinasamaki.chroma.dial.Dial",
         "import com.sinasamaki.chroma.dial.DialColors",
