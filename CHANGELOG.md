@@ -7,6 +7,19 @@ any Alpha release. Migration notes are called out per entry.
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **`TemperatureDial` is now `TubeDial`.** It's the same glass tube and glow, renamed so it reads
+  as a general-purpose dial (volume, brightness, speed, temperature…). No deprecated alias.
+  - `TemperatureDial` → `TubeDial`, `TemperatureDialColors` → `TubeDialColors`.
+  - The `cold`, `cool`, `warm` and `hot` colors are replaced by `glowColors: List<Color>` (one or
+    more, must not be empty). The glow now blends smoothly between evenly spaced stops along the
+    value instead of jumping at fixed thresholds. The default list (`Lime500`, `Yellow400`,
+    `Orange400`, `Red600`) keeps the old look.
+  - `valueRange` now defaults to `0f..100f` (was `10f..40f`), and `valueText` to the rounded value
+    with no unit (was the value in °C). **To keep the thermostat, pass
+    `valueRange = 10f..40f, valueText = { "${it.mappedValue.roundToInt()}°C" }`.**
+
 ## [1.0.0-Alpha12] — 2026-12-02
 
 ### Added

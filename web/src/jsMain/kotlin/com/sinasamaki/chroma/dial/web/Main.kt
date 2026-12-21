@@ -11,7 +11,7 @@ private val visuals: Map<String, @Composable (HTMLElement) -> Unit> = mapOf(
     "banner" to { host -> BannerVisual(host) },
     "preset-material" to { host -> PresetMaterialVisual(host) },
     "preset-progress-gauge" to { host -> PresetProgressGaugeVisual(host) },
-    "preset-temperature" to { host -> PresetTemperatureVisual(host) },
+    "preset-tube" to { host -> PresetTubeVisual(host) },
     "intro-arc-config" to { host -> IntroArcConfigDemo(host) },
     "intro-multi-ring" to { host -> IntroMultiRingDemo(host) },
     "basics-arc-shape" to { host -> BasicArcShapeDemo(host) },

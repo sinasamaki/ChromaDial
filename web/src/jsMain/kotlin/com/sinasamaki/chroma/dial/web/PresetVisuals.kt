@@ -24,7 +24,7 @@ import com.sinasamaki.chroma.dial.DialFling
 import com.sinasamaki.chroma.dial.DialState
 import com.sinasamaki.chroma.dial.MaterialDial
 import com.sinasamaki.chroma.dial.ProgressGaugeDial
-import com.sinasamaki.chroma.dial.TemperatureDial
+import com.sinasamaki.chroma.dial.TubeDial
 import com.sinasamaki.chroma.dial.rememberDialState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -61,14 +61,14 @@ fun PresetProgressGaugeVisual(host: HTMLElement) {
 }
 
 @Composable
-fun PresetTemperatureVisual(host: HTMLElement) {
+fun PresetTubeVisual(host: HTMLElement) {
     PresetStage(host, initialFraction = 0.35f, sweep = 270f) { state, interactionSource, side ->
-        TemperatureDial(
+        TubeDial(
             state = state,
             modifier = Modifier.size(side),
             fling = DialFling.Default,
             interactionSource = interactionSource,
-            label = "Living room",
+            label = "Volume",
         )
     }
 }

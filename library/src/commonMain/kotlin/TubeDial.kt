@@ -1,8 +1,5 @@
 package com.sinasamaki.chroma.dial
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -51,45 +48,37 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Colors for [TemperatureDial]. The glow moves through [cold], [cool], [warm] and [hot] as the
- * dial turns from the bottom of its range to the top.
+ * Colors for [TubeDial]. The glow blends through [glowColors] as the dial turns: the first color
+ * at the start of the range, the last at the end, and the others evenly spaced between.
  *
- * @param cold Glow in the lowest quarter of the range.
- * @param cool Glow up to the middle of the range.
- * @param warm Glow up to two thirds of the range.
- * @param hot Glow in the top third of the range.
+ * @param glowColors One or more glow colors. One gives a flat glow, two a simple ramp.
  * @param tubeColor The glass tube that fills as the dial turns.
  * @param tubeOutlineColor The tube's outline.
  * @param thumbRingColor The ring around the thumb.
  * @param textColor The value and label text.
  */
 @Immutable
-public data class TemperatureDialColors(
-    val cold: Color,
-    val cool: Color,
-    val warm: Color,
-    val hot: Color,
+public data class TubeDialColors(
+    val glowColors: List<Color>,
     val tubeColor: Color,
     val tubeOutlineColor: Color,
     val thumbRingColor: Color,
     val textColor: Color,
 ) {
+    init {
+        require(glowColors.isNotEmpty()) { "glowColors needs at least one color" }
+    }
+
     public companion object {
         /** Lime to red glow inside a blue glass tube. */
         public fun default(
-            cold: Color = Lime500,
-            cool: Color = Yellow400,
-            warm: Color = Orange400,
-            hot: Color = Red600,
+            glowColors: List<Color> = listOf(Lime500, Yellow400, Orange400, Red600),
             tubeColor: Color = Blue500,
             tubeOutlineColor: Color = Blue200,
             thumbRingColor: Color = White,
             textColor: Color = White,
-        ): TemperatureDialColors = TemperatureDialColors(
-            cold = cold,
-            cool = cool,
-            warm = warm,
-            hot = hot,
+        ): TubeDialColors = TubeDialColors(
+            glowColors = glowColors,
             tubeColor = tubeColor,
             tubeOutlineColor = tubeOutlineColor,
             thumbRingColor = thumbRingColor,
@@ -97,41 +86,43 @@ public data class TemperatureDialColors(
         )
     }
 
-    internal fun glowFor(value: Float): Color = when {
-        value > 2f / 3f -> hot
-        value > 0.5f -> warm
-        value > 0.25f -> cool
-        else -> cold
+    /** The glow at [value] (0..1), blended between the two nearest stops. */
+    internal fun glowFor(value: Float): Color {
+        if (glowColors.size == 1) return glowColors[0]
+        val position = value.coerceIn(0f, 1f) * (glowColors.size - 1)
+        val index = position.toInt().coerceAtMost(glowColors.size - 2)
+        return lerp(glowColors[index], glowColors[index + 1], position - index)
     }
 }
 
 /**
- * A ready-made thermostat: a glowing glass tube that fills as the dial turns, with a glow that
- * shifts from cold to hot, and the temperature and an optional room label in the middle.
+ * A ready-made dial with a glowing glass tube that fills as it turns, a glow that blends through
+ * [TubeDialColors.glowColors] along the way, and the value and an optional label in the middle.
+ * Use it for volume, brightness, speed, a thermostat or any other level.
  *
  * The arc runs 270° with the gap at the bottom. Size it with [modifier]; it defaults to 230dp.
  *
- * @param state Holds the dial position. Read [DialState.mappedValue] for the temperature.
- * @param valueRange The temperature range. Defaults to 10..40.
+ * @param state Holds the dial position. Read [DialState.mappedValue] for the value.
+ * @param valueRange The range [DialState.mappedValue] maps to. Defaults to 0..100.
  * @param interval Snap interval in degrees, 0 for continuous.
  * @param fling Momentum after a quick release, or null for none. See [DialFling].
- * @param label Optional text in a pill under the temperature, such as a room name.
- * @param valueText The temperature text. Defaults to the rounded value in °C.
+ * @param label Optional text in a pill under the value, such as "Volume" or a room name.
+ * @param valueText The text in the middle. Defaults to the rounded value with no unit.
  */
 @Composable
-public fun TemperatureDial(
+public fun TubeDial(
     state: DialState = rememberDialState(),
     modifier: Modifier = Modifier,
-    valueRange: ClosedFloatingPointRange<Float> = 10f..40f,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..100f,
     interval: Float = 0f,
     enabled: Boolean = true,
     fling: DialFling? = null,
     onDegreeChange: ((Float) -> Unit)? = null,
     onDegreeChangeFinished: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    colors: TemperatureDialColors = TemperatureDialColors.default(),
+    colors: TubeDialColors = TubeDialColors.default(),
     label: String? = null,
-    valueText: (DialState) -> String = { "${it.mappedValue.roundToInt()}°C" },
+    valueText: (DialState) -> String = { "${it.mappedValue.roundToInt()}" },
 ) {
     Dial(
         state = state,
@@ -145,28 +136,19 @@ public fun TemperatureDial(
         onDegreeChange = onDegreeChange,
         onDegreeChangeFinished = onDegreeChangeFinished,
         interactionSource = interactionSource,
-        thumb = { s -> TemperatureThumb(s, colors) },
-        track = { s -> TemperatureTrack(s, colors, label, valueText) },
+        thumb = { s -> TubeThumb(s, colors) },
+        track = { s -> TubeTrack(s, colors, label, valueText) },
     )
 }
 
 @Composable
-private fun animatedGlow(state: DialState, colors: TemperatureDialColors): Color {
-    val color by animateColorAsState(
-        targetValue = colors.glowFor(state.value),
-        animationSpec = spring(stiffness = Spring.StiffnessVeryLow),
-    )
-    return color
-}
-
-@Composable
-private fun TemperatureThumb(state: DialState, colors: TemperatureDialColors) {
+private fun TubeThumb(state: DialState, colors: TubeDialColors) {
     Box(
         Modifier
             .size(40.dp)
             .background(colors.thumbRingColor, CircleShape)
             .padding(6.dp)
-            .background(animatedGlow(state, colors), CircleShape)
+            .background(colors.glowFor(state.value), CircleShape)
     )
 }
 
@@ -186,13 +168,13 @@ private fun Modifier.overflowBy(amount: Dp): Modifier = layout { measurable, con
 }
 
 @Composable
-private fun TemperatureTrack(
+private fun TubeTrack(
     state: DialState,
-    colors: TemperatureDialColors,
+    colors: TubeDialColors,
     label: String?,
     valueText: (DialState) -> String,
 ) {
-    val glow = animatedGlow(state, colors)
+    val glow = colors.glowFor(state.value)
     BoxWithConstraints {
         val density = LocalDensity.current
         val strokePx = with(density) { 20.dp.toPx() }

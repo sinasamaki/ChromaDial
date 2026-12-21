@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import com.sinasamaki.chroma.dial.DialState
 import com.sinasamaki.chroma.dial.MaterialDial
 import com.sinasamaki.chroma.dial.ProgressGaugeDial
-import com.sinasamaki.chroma.dial.TemperatureDial
+import com.sinasamaki.chroma.dial.TubeDial
 
 @OptIn(ExperimentalComposeUiApi::class)
 abstract class PresetAnimation(private val sweep: Float, private val from: Float = 0.1f) : AnimationDefinition() {
@@ -53,9 +53,9 @@ class PresetProgressGaugeAnimation : PresetAnimation(sweep = 180f) {
     }
 }
 
-class PresetTemperatureAnimation : PresetAnimation(sweep = 270f, from = 0f) {
-    override val name = "preset_temperature"
+class PresetTubeAnimation : PresetAnimation(sweep = 270f, from = 0f) {
+    override val name = "preset_tube"
     override val Content: @Composable () -> Unit = {
-        Stage { TemperatureDial(state = state, enabled = false, label = "Living room") }
+        Stage { TubeDial(state = state, enabled = false, label = "Volume") }
     }
 }
