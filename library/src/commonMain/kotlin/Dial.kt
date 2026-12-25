@@ -62,6 +62,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 
+/** Which side of the available space a [DialLayout] measures the radius against. */
 public enum class RadiusMode {
     WIDTH,
     HEIGHT
@@ -123,10 +124,30 @@ public class DialFling(
     }
 }
 
+/**
+ * Holds a dial's position, and exposes everything a custom thumb or track needs to draw it.
+ *
+ * There are three ways to read the position, and one that is only for drawing:
+ * - [degree]: how far the dial has turned from its start, `0f..sweepDegrees`. Not a screen angle.
+ * - [value]: [degree] as a fraction of the sweep, `0f..1f`.
+ * - [mappedValue]: [value] rescaled into the dial's `valueRange`, e.g. `21f` on a `16f..28f` dial.
+ * - [absoluteDegree]: the thumb's angle on screen, with 0° at 12 o'clock.
+ *
+ * [degree] and [mappedValue] can be set. Everything else is configured on the [Dial] composable.
+ *
+ * @param initialDegree Starting position, in degrees from the start of the sweep.
+ * @param initialMappedValue Starting position as a value in the dial's `valueRange`. Wins over
+ * [initialDegree] when set. It is applied, clamped to the range, when a dial first composes with
+ * this state. Until then [mappedValue] returns it as is.
+ */
 @Stable
 public class DialState(
     initialDegree: Float = 0f,
+    initialMappedValue: Float? = null,
 ) {
+    /** A [mappedValue] set before a dial gave this state its range and sweep. */
+    private var pendingMappedValue by mutableStateOf(initialMappedValue)
+    private var isConfigured = false
     private var degreeState by mutableFloatStateOf(initialDegree)
     private val _degreeAnimatable = Animatable(initialDegree)
     private var radiusState by mutableFloatStateOf(0f)
@@ -223,9 +244,10 @@ public class DialState(
         get() = 0f..sweepDegreesState
 
     /**
-     * The absolute degree for rendering purposes.
-     * For clockwise dials: startDegrees + degree (clamped to degreeRange).
-     * For counterclockwise dials: startDegrees - degree (clamped to degreeRange).
+     * The thumb's angle on screen, with 0° at 12 o'clock: `startDegrees + degree`, or
+     * `startDegrees - degree` when [clockwise] is false. [degree] is clamped to [degreeRange] first.
+     * Use it to draw something that lines up with the thumb. To move the dial, set [degree] or
+     * [mappedValue] instead.
      */
     public val absoluteDegree: Float
         get() {
@@ -233,6 +255,7 @@ public class DialState(
             return if (clockwise) startDegrees + clamped else startDegrees - clamped
         }
 
+    /** Dial radius in pixels, to the outer edge of the track. Derived from [layout]. */
     public var radius: Float
         internal set(value) {
             radiusState = value
@@ -246,12 +269,14 @@ public class DialState(
         }
         get() = centerState
 
+    /** The thumb's measured width in pixels, `0f` until it has been laid out. */
     public var thumbSize: Float
         internal set(value) {
             thumbSizeState = value
         }
         get() = thumbSizeState
 
+    /** The snap point nearest to [value]. Both are in degrees from the start, like [degree]. */
     public fun calculateSnappedValue(value: Float): Float {
         if (isLooping) {
             val wrapped = wrap(value)
@@ -276,8 +301,15 @@ public class DialState(
         return if (distToEnd < distToRegularSnap) degreeRange.endInclusive else regularSnap
     }
 
+    /**
+     * How far the dial has turned from its start, from `0f` to [sweepDegrees]. It is relative to
+     * [startDegrees] and always grows in the dial's own direction, so it is not a screen angle:
+     * a dial with `startDegrees = 225f` still starts at `degree = 0f`. For the screen angle, see
+     * [absoluteDegree].
+     */
     public var degree: Float
         set(newVal) {
+            pendingMappedValue = null
             degreeState = newVal
         }
         get() = degreeState
@@ -289,16 +321,41 @@ public class DialState(
             return if (range == 0f) 0f else (degree - degreeRange.start) / range
         }
 
-    /** [value] mapped to [valueRange]. */
-    public val mappedValue: Float
-        get() = valueRange.start + value * (valueRange.endInclusive - valueRange.start)
+    /**
+     * [value] mapped to [valueRange], e.g. `21f` on a `16f..28f` dial.
+     *
+     * Setting it moves the dial there at once, clamped to [valueRange]. Like setting [degree], it
+     * doesn't snap to [interval] or call `onDegreeChange`. Use [animateToMappedValue] to move
+     * there smoothly. If no dial has composed with this state yet, it is applied when one does.
+     *
+     * To show a whole number, round it (`mappedValue.roundToInt()`) instead of truncating with
+     * `toInt()`: it goes through degrees, so `3f` can read back as `2.9999998f`.
+     */
+    public var mappedValue: Float
+        get() = pendingMappedValue
+            ?: (valueRange.start + value * (valueRange.endInclusive - valueRange.start))
+        set(newValue) {
+            if (isConfigured) degree = degreeForMappedValue(newValue) else pendingMappedValue = newValue
+        }
 
+    /** Converts a value in [valueRange] to a [degree], clamped to the sweep. */
+    private fun degreeForMappedValue(mappedValue: Float): Float {
+        val span = valueRange.endInclusive - valueRange.start
+        if (span == 0f) return 0f
+        val fraction = ((mappedValue - valueRange.start) / span).coerceIn(0f, 1f)
+        val target = fraction * sweepDegrees
+        return if (isLooping) wrap(target) else target
+    }
+
+    /** How strongly a drag past the ends is dampened, from 0 (not at all) to 1 (no overshoot). */
     public var overshootDecay: Float = 0.5f
         internal set
 
+    /** How the dial springs back after an overshoot. */
     public var overshootAnimationSpec: AnimationSpec<Float> = spring()
         internal set
 
+    /** How far past either end the user is pulling, already dampened. `0f` inside the range. */
     public val overshootDegrees: Float
         get() {
             val x = overshootAnimatable.value
@@ -344,6 +401,8 @@ public class DialState(
         this.fling = fling
         this.onDegreeChangeFinished = onDegreeChangeFinished
         this.loop = loop
+        isConfigured = true
+        pendingMappedValue?.let { mappedValue = it }
         if (isLooping) {
             if (degree < 0f || degree >= sweepDegrees) degree = wrap(degree)
         } else if (degree > sweepDegrees) {
@@ -352,7 +411,8 @@ public class DialState(
     }
 
     /**
-     * Animates [degree] to [targetDegree] using [animationSpec].
+     * Animates [degree] to [targetDegree] using [animationSpec]. [targetDegree] is relative to the
+     * start of the sweep, like [degree]. To animate to a value, use [animateToMappedValue].
      * When [loop] is on, it takes the shorter way around, crossing the seam if that is closer.
      * Must be called from a coroutine scope.
      */
@@ -361,6 +421,7 @@ public class DialState(
         animationSpec: AnimationSpec<Float> = spring(),
     ) {
         mutatorMutex.mutate {
+            pendingMappedValue = null
             val looping = isLooping
             val target = if (looping) {
                 val sweep = sweepDegrees
@@ -381,6 +442,22 @@ public class DialState(
                 degreeState = next
                 onValueChange(next)
             }
+        }
+    }
+
+    /**
+     * Animates the dial until [mappedValue] is [targetValue], clamped to [valueRange]. Otherwise
+     * the same as [animateTo]. If no dial has composed with this state yet, there is nothing to
+     * animate, so the dial starts at [targetValue].
+     */
+    public suspend fun animateToMappedValue(
+        targetValue: Float,
+        animationSpec: AnimationSpec<Float> = spring(),
+    ) {
+        if (isConfigured) {
+            animateTo(degreeForMappedValue(targetValue), animationSpec)
+        } else {
+            mappedValue = targetValue
         }
     }
 
@@ -460,18 +537,74 @@ public class DialState(
  * direction, …) is passed to the [Dial] composable, which applies it onto this state in place.
  * That means changing configuration never recreates the state or resets [DialState.degree].
  *
- * @param initialDegree Initial dial position. Clamped to the sweep once [Dial] applies its config.
+ * ```
+ * val state = rememberDialState(initialMappedValue = 21f)
+ *
+ * Dial(state = state, sweepDegrees = 270f, valueRange = 16f..28f)
+ *
+ * Text("${state.mappedValue.roundToInt()}")
+ * ```
+ *
+ * @param initialDegree Initial position in degrees from the start of the sweep. Clamped to the
+ * sweep once [Dial] applies its config.
+ * @param initialMappedValue Initial position as a value in the dial's `valueRange`. Wins over
+ * [initialDegree] when set. Clamped to the range once [Dial] applies its config.
  */
 @Composable
 public fun rememberDialState(
     initialDegree: Float = 0f,
-): DialState = remember { DialState(initialDegree) }
+    initialMappedValue: Float? = null,
+): DialState = remember { DialState(initialDegree, initialMappedValue) }
 
 // ─── Simple (colors) overloads ───────────────────────────────────────────────
 
 /**
- * Simple Dial composable with color customization.
- * Uses the default thumb and track styles with custom colors.
+ * A circular dial that you control: it shows [degree] and reports changes to [onDegreeChange].
+ * Draws the default thumb and track in your [colors].
+ *
+ * To work with values in your own range instead of degrees, use the overload that takes a
+ * [DialState].
+ *
+ * **Degrees:** `degree` is how far the dial has turned from its start, `0f..sweepDegrees`. Only
+ * [startDegrees] is a screen angle: 0° is 12 o'clock, 90° is 3 o'clock. So with
+ * `startDegrees = 225f`, the dial starts at about 7:30 on screen and `degree` is `0f` there.
+ *
+ * ```
+ * var degree by remember { mutableFloatStateOf(0f) }
+ *
+ * Dial(
+ *     degree = degree,
+ *     onDegreeChange = { degree = it },
+ *     modifier = Modifier.size(200.dp),
+ *     startDegrees = 225f,
+ *     sweepDegrees = 270f,
+ * )
+ * ```
+ *
+ * @param degree Current position in degrees from the start, `0f..sweepDegrees`. Values outside are
+ * clamped (wrapped when [loop] is on) and reported back through [onDegreeChange].
+ * @param onDegreeChange Called with each new degree. Store it and pass it back as [degree], or the
+ * dial won't move.
+ * @param modifier Modifier for the dial. Always give it a size, like `Modifier.size(200.dp)`. Without
+ * one the dial shrinks to its thumb and draws outside its bounds.
+ * @param startDegrees Screen angle where the dial starts, with 0° at 12 o'clock.
+ * @param sweepDegrees How far the dial can turn from there. Past 360 it turns more than once.
+ * @param interval Degrees between snap points, 0 for continuous. The end is always a snap point.
+ * @param steps Splits the sweep into this many equal steps and snaps to them, 0 for none. Wins over
+ * [interval]. That makes `steps + 1` positions counting both ends, or `steps` when [loop] is on.
+ * @param layout How the radius and center are derived from the available space. See [DialLayout].
+ * @param valueRange The range [DialState.mappedValue] maps to. It has no effect on `degree`.
+ * @param clockwise Direction of travel from [startDegrees]. `degree` grows from 0 either way.
+ * @param enabled Whether the dial responds to drags.
+ * @param overshootDecay How strongly a drag past the ends is dampened, from 0 (follows the finger)
+ * to 1 (no overshoot).
+ * @param overshootAnimationSpec How the dial springs back after an overshoot.
+ * @param fling Momentum after a quick release, or null for none. See [DialFling].
+ * @param loop Wraps around at the ends instead of stopping. Meant for sweeps that start and end at
+ * the same spot, like 360°.
+ * @param onDegreeChangeFinished Called once the dial settles after a drag, including any fling.
+ * @param interactionSource Emits drag and hover interactions.
+ * @param colors Colors of the default thumb and track.
  */
 @Composable
 public fun Dial(
@@ -518,7 +651,40 @@ public fun Dial(
 }
 
 /**
- * Dial composable with full customization via thumb and track composables.
+ * A circular dial that you control, drawn with your own [thumb] and [track]. It shows [degree] and
+ * reports changes to [onDegreeChange].
+ *
+ * **Degrees:** `degree` is how far the dial has turned from its start, `0f..sweepDegrees`. Only
+ * [startDegrees] is a screen angle: 0° is 12 o'clock, 90° is 3 o'clock. So with
+ * `startDegrees = 225f`, the dial starts at about 7:30 on screen and `degree` is `0f` there.
+ *
+ * @param degree Current position in degrees from the start, `0f..sweepDegrees`. Values outside are
+ * clamped (wrapped when [loop] is on) and reported back through [onDegreeChange].
+ * @param onDegreeChange Called with each new degree. Store it and pass it back as [degree], or the
+ * dial won't move.
+ * @param modifier Modifier for the dial. Always give it a size, like `Modifier.size(200.dp)`. Without
+ * one the dial shrinks to its thumb and draws outside its bounds.
+ * @param startDegrees Screen angle where the dial starts, with 0° at 12 o'clock.
+ * @param sweepDegrees How far the dial can turn from there. Past 360 it turns more than once.
+ * @param interval Degrees between snap points, 0 for continuous. The end is always a snap point.
+ * @param steps Splits the sweep into this many equal steps and snaps to them, 0 for none. Wins over
+ * [interval]. That makes `steps + 1` positions counting both ends, or `steps` when [loop] is on.
+ * @param layout How the radius and center are derived from the available space. See [DialLayout].
+ * @param valueRange The range [DialState.mappedValue] maps to. It has no effect on `degree`.
+ * @param clockwise Direction of travel from [startDegrees]. `degree` grows from 0 either way.
+ * @param enabled Whether the dial responds to drags.
+ * @param overshootDecay How strongly a drag past the ends is dampened, from 0 (follows the finger)
+ * to 1 (no overshoot).
+ * @param overshootAnimationSpec How the dial springs back after an overshoot.
+ * @param fling Momentum after a quick release, or null for none. See [DialFling].
+ * @param loop Wraps around at the ends instead of stopping. Meant for sweeps that start and end at
+ * the same spot, like 360°.
+ * @param onDegreeChangeFinished Called once the dial settles after a drag, including any fling.
+ * @param interactionSource Emits drag and hover interactions.
+ * @param thumb The handle the user drags. The dial positions and rotates it along the arc, so only
+ * draw it.
+ * @param track Drawn behind the thumb, filling the dial's bounds. Draw the arc, ticks and labels
+ * here from the [DialState] it receives.
  */
 @Composable
 public fun Dial(
@@ -579,9 +745,50 @@ public fun Dial(
 // ─── State-hoisting overloads ─────────────────────────────────────────────────
 
 /**
- * Dial composable that takes an externally-managed [DialState], with color customization.
- * Use [rememberDialState] to create and remember a [DialState]. The dial owns [DialState.degree]:
- * drag input writes it directly, so it can be read back anywhere (e.g. `state.mappedValue`).
+ * A circular dial that keeps its position in [state], so you can read it as a value in your own
+ * range anywhere and move it from code. Draws the default thumb and track in your [colors].
+ *
+ * **Degrees:** `degree` is how far the dial has turned from its start, `0f..sweepDegrees`. Only
+ * [startDegrees] is a screen angle: 0° is 12 o'clock, 90° is 3 o'clock. So with
+ * `startDegrees = 225f`, the dial starts at about 7:30 on screen and `degree` is `0f` there.
+ *
+ * ```
+ * val state = rememberDialState(initialMappedValue = 21f)
+ *
+ * Dial(
+ *     state = state,
+ *     modifier = Modifier.size(200.dp),
+ *     startDegrees = 225f,
+ *     sweepDegrees = 270f,
+ *     steps = 24,
+ *     valueRange = 16f..28f,
+ * )
+ * ```
+ *
+ * @param state Holds the position. Drags write to it, so [DialState.mappedValue], [DialState.value]
+ * and [DialState.degree] can be read anywhere. Create it with [rememberDialState].
+ * @param modifier Modifier for the dial. Always give it a size, like `Modifier.size(200.dp)`. Without
+ * one the dial shrinks to its thumb and draws outside its bounds.
+ * @param startDegrees Screen angle where the dial starts, with 0° at 12 o'clock.
+ * @param sweepDegrees How far the dial can turn from there. Past 360 it turns more than once.
+ * @param interval Degrees between snap points, 0 for continuous. The end is always a snap point.
+ * @param steps Splits the sweep into this many equal steps and snaps to them, 0 for none. Wins over
+ * [interval]. That makes `steps + 1` positions counting both ends, or `steps` when [loop] is on.
+ * @param layout How the radius and center are derived from the available space. See [DialLayout].
+ * @param valueRange The range [DialState.mappedValue] maps to. It has no effect on `degree`.
+ * @param clockwise Direction of travel from [startDegrees]. `degree` grows from 0 either way.
+ * @param enabled Whether the dial responds to drags.
+ * @param overshootDecay How strongly a drag past the ends is dampened, from 0 (follows the finger)
+ * to 1 (no overshoot).
+ * @param overshootAnimationSpec How the dial springs back after an overshoot.
+ * @param fling Momentum after a quick release, or null for none. See [DialFling].
+ * @param loop Wraps around at the ends instead of stopping. Meant for sweeps that start and end at
+ * the same spot, like 360°.
+ * @param onDegreeChange Called with each new degree after [state] is updated, so
+ * `state.mappedValue` is already current inside it. Optional: the dial moves without it.
+ * @param onDegreeChangeFinished Called once the dial settles after a drag, including any fling.
+ * @param interactionSource Emits drag and hover interactions.
+ * @param colors Colors of the default thumb and track.
  */
 @Composable
 public fun Dial(
@@ -628,9 +835,40 @@ public fun Dial(
 }
 
 /**
- * Dial composable that takes an externally-managed [DialState] with full customization.
- * Use [rememberDialState] to create and remember a [DialState]. The dial owns [DialState.degree]:
- * drag input writes it directly, so it can be read back anywhere (e.g. `state.mappedValue`).
+ * A circular dial that keeps its position in [state], drawn with your own [thumb] and [track].
+ * Read the position as a value in your own range with [DialState.mappedValue].
+ *
+ * **Degrees:** `degree` is how far the dial has turned from its start, `0f..sweepDegrees`. Only
+ * [startDegrees] is a screen angle: 0° is 12 o'clock, 90° is 3 o'clock. So with
+ * `startDegrees = 225f`, the dial starts at about 7:30 on screen and `degree` is `0f` there.
+ *
+ * @param state Holds the position. Drags write to it, so [DialState.mappedValue], [DialState.value]
+ * and [DialState.degree] can be read anywhere. Create it with [rememberDialState].
+ * @param modifier Modifier for the dial. Always give it a size, like `Modifier.size(200.dp)`. Without
+ * one the dial shrinks to its thumb and draws outside its bounds.
+ * @param startDegrees Screen angle where the dial starts, with 0° at 12 o'clock.
+ * @param sweepDegrees How far the dial can turn from there. Past 360 it turns more than once.
+ * @param interval Degrees between snap points, 0 for continuous. The end is always a snap point.
+ * @param steps Splits the sweep into this many equal steps and snaps to them, 0 for none. Wins over
+ * [interval]. That makes `steps + 1` positions counting both ends, or `steps` when [loop] is on.
+ * @param layout How the radius and center are derived from the available space. See [DialLayout].
+ * @param valueRange The range [DialState.mappedValue] maps to. It has no effect on `degree`.
+ * @param clockwise Direction of travel from [startDegrees]. `degree` grows from 0 either way.
+ * @param enabled Whether the dial responds to drags.
+ * @param overshootDecay How strongly a drag past the ends is dampened, from 0 (follows the finger)
+ * to 1 (no overshoot).
+ * @param overshootAnimationSpec How the dial springs back after an overshoot.
+ * @param fling Momentum after a quick release, or null for none. See [DialFling].
+ * @param loop Wraps around at the ends instead of stopping. Meant for sweeps that start and end at
+ * the same spot, like 360°.
+ * @param onDegreeChange Called with each new degree after [state] is updated, so
+ * `state.mappedValue` is already current inside it. Optional: the dial moves without it.
+ * @param onDegreeChangeFinished Called once the dial settles after a drag, including any fling.
+ * @param interactionSource Emits drag and hover interactions.
+ * @param thumb The handle the user drags. The dial positions and rotates it along the arc, so only
+ * draw it.
+ * @param track Drawn behind the thumb, filling the dial's bounds. Draw the arc, ticks and labels
+ * here from the [DialState] it receives.
  */
 @Composable
 public fun Dial(

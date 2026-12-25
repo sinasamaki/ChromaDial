@@ -9,17 +9,18 @@ description: API reference for the DialState class.
 @Stable
 class DialState(
     initialDegree: Float = 0f,
+    initialMappedValue: Float? = null,
 )
 ```
 
-Create one in a composable with `rememberDialState(initialDegree)`. The state only owns the position. Every other property below is read-only from outside and set by the `Dial` composable from its parameters, each time it composes, so changing a parameter never resets `degree`.
+Create one in a composable with `rememberDialState()`, giving it a starting position as `initialMappedValue`, in the dial's `valueRange`, or as `initialDegree`. The state only owns the position. Every other property below is read-only from outside and set by the `Dial` composable from its parameters, each time it composes, so changing a parameter never resets `degree`.
 
 ## Position
 
 ### degree
 **Type:** `Float`, read and write
 
-The current angle, measured from `startDegrees`. It runs from `0f` to `sweepDegrees`. On a [looping](/components/loop/) dial it never reaches `sweepDegrees`, because that point is `0f` again.
+How far the dial has turned from its start, from `0f` to `sweepDegrees`. It's relative to `startDegrees` and grows in the dial's own direction, so it's not a screen angle. For that, see [absoluteDegree](#absolutedegree). On a [looping](/components/loop/) dial it never reaches `sweepDegrees`, because that point is `0f` again.
 
 ### value
 **Type:** `Float`
@@ -31,7 +32,7 @@ value = degree / sweepDegrees
 ```
 
 ### mappedValue
-**Type:** `Float`
+**Type:** `Float`, read and write
 
 `value` rescaled into `valueRange`. With `valueRange = 16f..28f`, a dial at the halfway point reads `22f`.
 
@@ -39,10 +40,14 @@ value = degree / sweepDegrees
 mappedValue = valueRange.start + value * (valueRange.endInclusive - valueRange.start)
 ```
 
+Setting it moves the dial there at once, clamped to the range. Like setting `degree`, it doesn't snap or call `onDegreeChange`. Before a dial has composed with the state, it sets where the dial will start.
+
+To show a whole number, use `mappedValue.roundToInt()`. `toInt()` can be one too low, because `3f` can come back as `2.9999998f`.
+
 ### absoluteDegree
 **Type:** `Float`
 
-The thumb's angle on screen, with 0° at 12 o'clock: `startDegrees + degree`, or `startDegrees - degree` when `clockwise` is false. Use it when drawing something that has to line up with the thumb.
+The thumb's angle on screen, with 0° at 12 o'clock: `startDegrees + degree`, or `startDegrees - degree` when `clockwise` is false. Read-only. Use it when drawing something that has to line up with the thumb. To move the dial, set `mappedValue` or `degree`.
 
 ### degreeRange
 **Type:** `ClosedFloatingPointRange<Float>`
@@ -55,7 +60,7 @@ These mirror the `Dial` parameters of the same name, with the same types.
 
 | Property | What it is |
 |----------|------------|
-| `startDegrees` | Screen angle where `degree` is `0f` |
+| `startDegrees` | Screen angle where the dial starts, with `0f` at 12 o'clock |
 | `sweepDegrees` | How far the dial can turn |
 | `interval` | Degrees between snap points, `0f` for none. `steps` on `Dial` is turned into this |
 | `layout` | How the radius and center are worked out |
@@ -99,6 +104,17 @@ How far past either end the user is pulling, with `overshootDecay` applied. `0f`
 
 ## Methods
 
+### animateToMappedValue
+
+```kotlin
+suspend fun animateToMappedValue(
+    targetValue: Float,
+    animationSpec: AnimationSpec<Float> = spring(),
+)
+```
+
+Moves the dial until `mappedValue` is `targetValue`, clamped to `valueRange`. Otherwise it works like `animateTo`.
+
 ### animateTo
 
 ```kotlin
@@ -108,13 +124,38 @@ suspend fun animateTo(
 )
 ```
 
-Moves the dial to `targetDegree`, clamped to the sweep. On a looping dial the target is wrapped instead, and the dial goes the shorter way around. A drag, a fling or another `animateTo` interrupts it.
+Moves the dial to `targetDegree`, measured from the start like `degree` and clamped to the sweep. On a looping dial the target is wrapped instead, and the dial goes the shorter way around. A drag, a fling or another `animateTo` interrupts it.
 
-```kotlin
-val scope = rememberCoroutineScope()
+```kotlin collapse={1-12}
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.rememberDialState
+import kotlinx.coroutines.launch
 
-Button(onClick = { scope.launch { state.animateTo(180f) } }) {
-    Text("Go to 180°")
+@Composable
+fun DegreeDial() {
+    val state = rememberDialState(initialMappedValue = 40f)
+    val scope = rememberCoroutineScope()
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Dial(
+            state = state,
+            modifier = Modifier.size(200.dp),
+            sweepDegrees = 270f,
+            valueRange = 0f..100f,
+        )
+        Button(onClick = { scope.launch { state.animateTo(180f) } }) {
+            Text("Go to 180°")
+        }
+    }
 }
 ```
 

@@ -31,12 +31,14 @@ The core component is in `library/src/commonMain/kotlin/Dial.kt`:
 #### DialState
 
 Manages dial state with:
-- `degree`: Current rotation angle (relative to start, from 0 to sweepDegrees)
+- `degree`: How far the dial has turned from its start, 0 to sweepDegrees. Never a screen angle; only
+  `startDegrees` and `absoluteDegree` are (0° = 12 o'clock). Keep all input relative.
 - `degreeRange`: Internal allowed rotation range (0f..sweepDegrees)
 - `startDegrees`: Visual starting position on screen (e.g., 180f for bottom)
 - `interval`: Degree interval between snap points (0f = continuous rotation, 15f = snap every 15°)
 - `value`: Normalized 0-1 value based on position within `degreeRange`
-- `mappedValue`: `value` mapped to `valueRange` (custom min/max range)
+- `mappedValue`: `value` mapped to `valueRange` (custom min/max range). Settable. Set before a `Dial` has
+  composed, it waits in `pendingMappedValue` until `applyConfig` supplies the range and sweep
 - `valueRange`: The range that `mappedValue` maps to (default `0f..1f`)
 - `radiusMode`: Whether to calculate radius from WIDTH or HEIGHT
 - `radius`: Calculated radius based on radiusMode
@@ -50,6 +52,7 @@ Manages dial state with:
 - `onValueChange`: Callback invoked when degree changes
 - `onDegreeChangeFinished`: Called when the user finishes dragging
 - `animateTo(targetDegree, animationSpec)`: Suspend function to programmatically animate to a degree
+- `animateToMappedValue(targetValue, animationSpec)`: The same, for a value in `valueRange`
 - `calculateSnappedValue(value)`: Returns the nearest snap point for a given degree value
 
 #### rememberDialState
@@ -60,7 +63,7 @@ This means changing config (interval, clockwise, valueRange, …) never recreate
 `degree`.
 
 ```kotlin
-val state = rememberDialState(initialDegree = 0f)
+val state = rememberDialState(initialDegree = 0f)  // or initialMappedValue = 21f, in valueRange units
 
 // Config lives on Dial, which writes it into `state` and owns `state.degree`:
 Dial(
@@ -73,7 +76,7 @@ Dial(
 )
 
 // Read it back anywhere:
-Text("${state.mappedValue.toInt()}")
+Text("${state.mappedValue.roundToInt()}")
 ```
 
 The state-based `Dial` overloads accept all the same configuration parameters as the stateless
@@ -536,6 +539,18 @@ Add `wide` (for a 1200×340 row) or `half` (2:1) to the class for non-square dem
 their own through `IdleMotion` (`Stage.kt`) until touched, and stop while offscreen, hovered,
 dragged or flung. Sizes come from a `ResizeObserver` on the clip (`rememberVisibleSize`), not a
 per-frame poll, so Compose stays idle when nothing moves.
+
+## Docs snippets, llms.txt and the skill
+
+- Every docs example is a complete file: imports, a `@Composable` function, and a size on every `Dial`.
+  Fold the imports with ```` ```kotlin collapse={1-N} ````, where N is the number of imports. Only API
+  signatures are left as fragments.
+- Never use the library's palette names (`Lime500`, …) in docs, the README or the skill: they're
+  `internal`. Use `Color(0xFF…)` with the hex value from `Colors.kt`.
+- `docs/src/llms.ts` serves `/llms.txt`, `/llms-full.txt` and every page as `<slug>.md`. It lists the pages
+  in `docs/src/sidebar.mjs`, so a page must be there to be included.
+- `skills/chromadial/SKILL.md` is the skill for people using the library. Update it when the API changes.
+- A release bumps the version in `library/build.gradle.kts`, `README.md` and `guides/installation.md`.
 
 ## Sample App
 

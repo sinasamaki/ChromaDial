@@ -9,20 +9,18 @@ ChromaDial is on Maven Central. Add it to your `build.gradle.kts`:
 implementation("com.sinasamaki:chroma-dial:1.0.0-Alpha12")
 ```
 
-In a multiplatform project, it goes in `commonMain.dependencies`. Everything lives in one package:
+In a multiplatform project, it goes in `commonMain.dependencies`. Everything lives in one package, `com.sinasamaki.chroma.dial`.
 
-```kotlin
-import com.sinasamaki.chroma.dial.Dial
-import com.sinasamaki.chroma.dial.DialColors
-import com.sinasamaki.chroma.dial.DialLayout
-import com.sinasamaki.chroma.dial.rememberDialState
-```
+## About the examples
 
-## About the colors in these docs
+Every example in these docs is a complete file: its imports are folded away at the top, and the copy button includes them. Examples that show text or a button use Material 3, which ChromaDial doesn't need itself, so add it if you don't have it or swap in your own components.
 
-The examples use Tailwind color names like `Blue500` and `Zinc700`. ChromaDial uses that palette inside, but it doesn't export it, so define the ones you need or use your own:
+## Working with an AI agent
 
-```kotlin
-val Blue500 = Color(0xFF2B7FFF)
-val Zinc700 = Color(0xFF3F3F46)
+These docs are also published as plain text: [llms.txt](/llms.txt) is a short index, and [llms-full.txt](/llms-full.txt) is every page in one file.
+
+There's also a skill that teaches an agent which API to pick and what to watch out for. Install it in your project with:
+
+```sh
+npx skills add sinasamaki/ChromaDial
 ```

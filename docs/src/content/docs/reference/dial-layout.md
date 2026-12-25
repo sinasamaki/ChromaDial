@@ -5,13 +5,31 @@ description: Control how the dial's radius and center are derived from the avail
 
 `DialLayout` decides how big the dial is and where its center sits inside the space it's given. Pass it to any `Dial` as `layout`, or read it back from [`DialState.layout`](/reference/dial-state/).
 
-```kotlin
-Dial(
-    degree = degree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(200.dp, 110.dp),
-    layout = DialLayout.height(),
-)
+```kotlin collapse={1-10}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.DialLayout
+
+@Composable
+fun HeightDial() {
+    var degree by remember { mutableFloatStateOf(0f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp, 110.dp),
+        startDegrees = 270f,
+        sweepDegrees = 180f,
+        layout = DialLayout.height(),
+    )
+}
 ```
 
 ## Definition
@@ -47,28 +65,60 @@ DialLayout.height(fraction = 0.5f, center = Offset(0.5f, 0.5f))  // radius from 
 
 In a square box the default layout already gives a centered circle that fills it.
 
-```kotlin
-Dial(
-    degree = degree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(200.dp),
-    // layout = DialLayout() is the default
-)
+```kotlin collapse={1-10}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.DialLayout
+
+@Composable
+fun CircleDial() {
+    var degree by remember { mutableFloatStateOf(0f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp),
+        layout = DialLayout(),   // the default
+    )
+}
 ```
 
 ### Horizontal semi-circle
 
 For a half circle in a wide, short box, measure the radius from the height. Measured from the width, the arc would spill out of the box.
 
-```kotlin
-Dial(
-    degree = degree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(200.dp, 100.dp),
-    startDegrees = 270f,
-    sweepDegrees = 180f,
-    layout = DialLayout.height(),
-)
+```kotlin collapse={1-10}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.DialLayout
+
+@Composable
+fun SemiCircleLayoutDial() {
+    var degree by remember { mutableFloatStateOf(0f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp, 100.dp),
+        startDegrees = 270f,
+        sweepDegrees = 180f,
+        layout = DialLayout.height(),
+    )
+}
 ```
 
 ### Bottom-anchored gauge
@@ -80,27 +130,66 @@ To sit a gauge on the bottom edge, move the center onto that edge and let the ra
   <div class="live-clip"><div class="live-host" data-chromadial="layout-gauge" data-fixed-size></div></div>
 </div>
 
-```kotlin
-Dial(
-    degree = degree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(220.dp, 120.dp),
-    startDegrees = 270f,
-    sweepDegrees = 180f,
-    layout = DialLayout(
-        radiusMode = RadiusMode.HEIGHT,
-        radiusFraction = 1f,
-        center = Offset(0.5f, 1f),
-    ),
-)
+```kotlin collapse={1-12}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.DialLayout
+import com.sinasamaki.chroma.dial.RadiusMode
+
+@Composable
+fun BottomGaugeDial() {
+    var degree by remember { mutableFloatStateOf(0f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(220.dp, 120.dp),
+        startDegrees = 270f,
+        sweepDegrees = 180f,
+        layout = DialLayout(
+            radiusMode = RadiusMode.HEIGHT,
+            radiusFraction = 1f,
+            center = Offset(0.5f, 1f),   // center on the bottom edge
+        ),
+    )
+}
 ```
 
 ### Leaving room for ticks or labels
 
 When you draw ticks or text outside the track, shrink the radius so they don't get cut off at the edges:
 
-```kotlin
-layout = DialLayout.width(fraction = 0.4f)   // arc occupies the inner 80% of the box
+```kotlin collapse={1-10}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.DialLayout
+
+@Composable
+fun InsetDial() {
+    var degree by remember { mutableFloatStateOf(0f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp),
+        layout = DialLayout.width(fraction = 0.4f),   // arc occupies the inner 80% of the box
+    )
+}
 ```
 
 ## See also

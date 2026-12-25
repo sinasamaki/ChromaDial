@@ -20,6 +20,23 @@ any Alpha release. Migration notes are called out per entry.
     with no unit (was the value in °C). **To keep the thermostat, pass
     `valueRange = 10f..40f, valueText = { "${it.mappedValue.roundToInt()}°C" }`.**
 
+### Added
+
+- **Work in values instead of degrees.** `rememberDialState(initialMappedValue = 21f)` starts a dial at
+  a value in its `valueRange`, `DialState.mappedValue` can now be set, and
+  `DialState.animateToMappedValue(21f)` animates there. The state picks up the range and sweep from the
+  dial it's used with, ready-made dials included. Values are clamped to the range.
+- **An agent skill** in `skills/chromadial`. Install it with `npx skills add sinasamaki/ChromaDial`.
+
+### Docs
+
+- Full KDoc for every `Dial` overload and `DialState`, including what `degree` is relative to.
+- Every example is now a complete file with its imports, a size, and no colors internal to the library.
+- The docs are also published as plain text: `/llms.txt`, `/llms-full.txt`, and every page at its own
+  address ending in `.md`.
+- Corrected what `steps` does: `steps = 12` is 12 equal steps, so 13 positions on a dial that doesn't
+  loop. The behavior hasn't changed.
+
 ## [1.0.0-Alpha12] — 2026-12-02
 
 ### Added

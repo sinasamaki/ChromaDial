@@ -14,16 +14,29 @@ A whole circle starting at 12 o'clock. The thumb can travel all the way around.
   <div class="live-clip"><div class="live-host" data-chromadial="basics-full-circle" data-fixed-size></div></div>
 </div>
 
-```kotlin
-var degree by remember { mutableFloatStateOf(0f) }
+```kotlin collapse={1-9}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
 
-Dial(
-    degree = degree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(200.dp),
-    startDegrees = 0f,
-    sweepDegrees = 360f,
-)
+@Composable
+fun FullCircleDial() {
+    var degree by remember { mutableFloatStateOf(0f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp),
+        startDegrees = 0f,
+        sweepDegrees = 360f,
+    )
+}
 ```
 
 A full circle still has a start and an end: drag past 360° and the thumb stops with an overshoot. To let it wrap around instead, pass `loop = true`. See [Loop](/components/loop/).
@@ -37,27 +50,66 @@ A half circle across the top of a wide box. `DialLayout.height()` measures the r
   <div class="live-clip"><div class="live-host" data-chromadial="basics-semi-circle" data-fixed-size></div></div>
 </div>
 
-```kotlin
-var degree by remember { mutableFloatStateOf(90f) }
+```kotlin collapse={1-10}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.DialLayout
 
-Dial(
-    degree = degree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(200.dp, 100.dp),
-    startDegrees = 270f,
-    sweepDegrees = 180f,
-    layout = DialLayout.height(),
-)
+@Composable
+fun SemiCircleDial() {
+    var degree by remember { mutableFloatStateOf(90f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp, 100.dp),
+        startDegrees = 270f,
+        sweepDegrees = 180f,
+        layout = DialLayout.height(),
+    )
+}
 ```
 
 For a gauge that sits on the bottom edge, move the center down onto it and let the radius fill the whole height. See [DialLayout](/reference/dial-layout/):
 
-```kotlin
-layout = DialLayout(
-    radiusMode = RadiusMode.HEIGHT,
-    radiusFraction = 1f,
-    center = Offset(0.5f, 1f),   // center on the bottom edge
-)
+```kotlin collapse={1-12}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.DialLayout
+import com.sinasamaki.chroma.dial.RadiusMode
+
+@Composable
+fun GaugeDial() {
+    var degree by remember { mutableFloatStateOf(90f) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp, 100.dp),
+        startDegrees = 270f,
+        sweepDegrees = 180f,
+        layout = DialLayout(
+            radiusMode = RadiusMode.HEIGHT,
+            radiusFraction = 1f,
+            center = Offset(0.5f, 1f),   // center on the bottom edge
+        ),
+    )
+}
 ```
 
 ## Stepped Selector
@@ -69,18 +121,32 @@ Fixed stops, like the mode dial on a camera. `interval` makes it snap, and `anim
   <div class="live-clip"><div class="live-host" data-chromadial="basics-stepped" data-fixed-size></div></div>
 </div>
 
-```kotlin
-var degree by remember { mutableFloatStateOf(90f) }
-val animatedDegree by animateFloatAsState(degree)
+```kotlin collapse={1-10}
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
 
-Dial(
-    degree = animatedDegree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(200.dp),
-    startDegrees = -90f,
-    sweepDegrees = 220f,
-    interval = 20f,
-)
+@Composable
+fun SteppedSelector() {
+    var degree by remember { mutableFloatStateOf(80f) }
+    val animatedDegree by animateFloatAsState(degree)
+
+    Dial(
+        degree = animatedDegree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(200.dp),
+        startDegrees = 270f,
+        sweepDegrees = 220f,
+        interval = 20f,
+    )
+}
 ```
 
 ## Multi-Rotation
@@ -92,17 +158,30 @@ Past 360°, the default track stacks every finished turn as a fading outer ring.
   <div class="live-clip"><div class="live-host" data-chromadial="basics-multi-rotation" data-fixed-size></div></div>
 </div>
 
-```kotlin
-val sweepDegrees = 360f * 4
-var degree by remember { mutableFloatStateOf(sweepDegrees) }
+```kotlin collapse={1-9}
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
 
-Dial(
-    degree = degree,
-    onDegreeChange = { degree = it },
-    modifier = Modifier.size(300.dp),
-    sweepDegrees = sweepDegrees,
-    interval = 6f,
-)
+@Composable
+fun MultiTurnDial() {
+    val sweepDegrees = 360f * 4
+    var degree by remember { mutableFloatStateOf(sweepDegrees) }
+
+    Dial(
+        degree = degree,
+        onDegreeChange = { degree = it },
+        modifier = Modifier.size(300.dp),
+        sweepDegrees = sweepDegrees,
+        interval = 6f,
+    )
+}
 ```
 
 ## Programmatic Animation
@@ -114,13 +193,35 @@ Hold the state with the [state-based API](/components/state-based-api/) and move
   <div class="live-clip"><div class="live-host" data-chromadial="basics-programmatic" data-fixed-size></div></div>
 </div>
 
-```kotlin
-val state = rememberDialState()
-val scope = rememberCoroutineScope()
+```kotlin collapse={1-12}
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.sinasamaki.chroma.dial.Dial
+import com.sinasamaki.chroma.dial.rememberDialState
+import kotlinx.coroutines.launch
 
-Dial(state = state, sweepDegrees = 360f)
+@Composable
+fun HalfwayDial() {
+    val state = rememberDialState()
+    val scope = rememberCoroutineScope()
 
-Button(onClick = { scope.launch { state.animateTo(180f) } }) {
-    Text("Go to halfway")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Dial(
+            state = state,
+            modifier = Modifier.size(200.dp),
+            sweepDegrees = 360f,
+            valueRange = 0f..100f,
+        )
+        Button(onClick = { scope.launch { state.animateToMappedValue(50f) } }) {
+            Text("Go to halfway")
+        }
+    }
 }
 ```
