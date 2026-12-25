@@ -13,7 +13,9 @@ ChromaDial is a Kotlin Multiplatform library providing a customizable circular d
 ./gradlew build
 
 # Run tests
+# commonTest runs on every platform; jvmTest adds tests that need a rendered scene (drag input)
 ./gradlew jvmTest
+./gradlew testAndroidHostTest
 
 # Run the desktop sample app
 ./gradlew :sample:run
@@ -446,14 +448,14 @@ Every recording used in a docs page is now the fallback for a live demo of the s
 with `VelocityTracker1D` on `draggingAngle`; on release `DialState.release()` runs a bounded
 `animateDecay` on `flingAnimatable` and, if it hits a bound, feeds the remaining velocity into
 `overshootAnimatable` as `initialVelocity`. `animateTo`, fling and a new drag share a `MutatorMutex`
-so each interrupts the previous one. Tests: `library/src/jvmTest/kotlin/DialFlingTest.kt`.
+so each interrupts the previous one. Tests: `library/src/commonTest/kotlin/DialFlingTest.kt`.
 
 ## Loop
 
 `Dial(loop = true)` (off by default). `DialState.wrap()` keeps `degree` in `0 until sweepDegrees`;
 drag wraps instead of overshooting (velocity is tracked on an unwrapped `trackedAngle`), fling runs
 an unbounded decay and wraps each frame, `calculateSnappedValue` treats the end as the 0 detent, and
-`animateTo` takes the shorter way. Tests: `library/src/jvmTest/kotlin/DialLoopTest.kt`. Sample:
+`animateTo` takes the shorter way. Tests: `library/src/commonTest/kotlin/DialLoopTest.kt`. Sample:
 `LoopDial.kt`. Docs: `components/loop.md`. Presets have partial sweeps, so they don't take `loop`.
 
 ## Ready-made dials

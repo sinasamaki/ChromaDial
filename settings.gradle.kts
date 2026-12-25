@@ -1,6 +1,9 @@
 pluginManagement {
     repositories {
         google()
+        // Google's mirror of Maven Central, tried first. Central rate-limits shared IPs such as CI
+        // runners and often answers 404 instead of 429, which Gradle takes as "doesn't exist".
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
         gradlePluginPortal()
     }
@@ -13,6 +16,8 @@ plugins {
 dependencyResolutionManagement {
     repositories {
         google()
+        // Mirror of Maven Central, see above.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
     }
 }

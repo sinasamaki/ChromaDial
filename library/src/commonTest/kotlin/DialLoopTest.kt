@@ -4,7 +4,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,7 +73,7 @@ class DialLoopTest {
     }
 
     @Test
-    fun flingCrossesTheSeamWithoutOvershoot() = runBlocking(FakeClock()) {
+    fun flingCrossesTheSeamWithoutOvershoot() = runTest(FakeClock()) {
         val s = state(initial = 300f)
         var peakOvershoot = 0f
         val job = async { s.release(300f, 600f) }
@@ -85,7 +85,7 @@ class DialLoopTest {
     }
 
     @Test
-    fun bouncyAnimateToStaysInRange() = runBlocking(FakeClock()) {
+    fun bouncyAnimateToStaysInRange() = runTest(FakeClock()) {
         val s = state(initial = 200f, loop = false, sweep = 270f)
         val seen = mutableListOf<Float>()
         s.onValueChange = { s.degree = it; seen += it }
@@ -95,7 +95,7 @@ class DialLoopTest {
     }
 
     @Test
-    fun animateToTakesTheShortWay() = runBlocking(FakeClock()) {
+    fun animateToTakesTheShortWay() = runTest(FakeClock()) {
         val s = state(initial = 350f)
         val seen = mutableListOf<Float>()
         s.onValueChange = { s.degree = it; seen += it }
