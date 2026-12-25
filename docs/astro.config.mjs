@@ -6,7 +6,7 @@ import { pluginCollapsibleSections, pluginCollapsibleSectionsTexts } from '@expr
 
 // Only imports are ever folded, so say so.
 pluginCollapsibleSectionsTexts.overrideTexts(undefined, {
-	collapsedLines: '{lineCount} {lineCount;1=import;other=imports}',
+	collapsedLines: '{lineCount} {lineCount;1=import;imports}',
 });
 
 // https://astro.build/config
