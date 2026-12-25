@@ -67,7 +67,7 @@ fun Sample() {
                 GradientDial()
             }
             item {
-                TemperatureDial()
+                TubeDialSample()
             }
             item {
                 CoffeeGrindSettingDial()

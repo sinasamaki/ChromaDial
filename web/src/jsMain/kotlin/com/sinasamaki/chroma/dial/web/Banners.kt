@@ -39,7 +39,8 @@ import com.sinasamaki.chroma.dial.RadiusMode
 import com.sinasamaki.chroma.dial.MaterialDial
 import com.sinasamaki.chroma.dial.MaterialDialColors
 import com.sinasamaki.chroma.dial.ProgressGaugeDial
-import com.sinasamaki.chroma.dial.TemperatureDial
+import com.sinasamaki.chroma.dial.TubeDial
+import com.sinasamaki.chroma.dial.TubeDialColors
 import com.sinasamaki.chroma.dial.rememberDialState
 import kotlinx.coroutines.launch
 import org.w3c.dom.HTMLElement
@@ -283,9 +284,9 @@ private val progressGauge: BannerItem = { host, side, seed ->
     ProgressGaugeDial(state = state, modifier = Modifier.size(side, side / 2), fling = DialFling.Default, interactionSource = source)
 }
 
-private fun temperature(label: String): BannerItem = { host, side, seed ->
+private fun tube(label: String): BannerItem = { host, side, seed ->
     val (state, source) = banner(host, seed, 270f)
-    TemperatureDial(state = state, modifier = Modifier.size(side), fling = DialFling.Default, interactionSource = source, label = label)
+    TubeDial(state = state, modifier = Modifier.size(side), fling = DialFling.Default, interactionSource = source, label = label)
 }
 
 // ─── Code and log cards ──────────────────────────────────────────────────────
@@ -414,18 +415,22 @@ private fun basicsCode() = withCode(270f, code = { s ->
     Dial(state = state, modifier = Modifier.size(side), startDegrees = 225f, sweepDegrees = 270f, steps = 6, interactionSource = source, colors = Tints[1])
 }
 
-private fun temperatureCode() = withCode(270f, code = { s ->
+private val tubeCodeColors = TubeDialColors.default(glowColors = listOf(Cyan400, Violet500))
+
+private fun tubeCode() = withCode(270f, code = { s ->
     listOf(
-        "TemperatureDial(",
+        "val glow = listOf(Cyan400, Violet500)",
+        "",
+        "TubeDial(",
         "    state = state,",
-        "    valueRange = 16f..28f,",
-        "    label = \"Bedroom\",",
+        "    label = \"Volume\",",
+        "    colors = TubeDialColors.default(glow),",
         ")",
         "",
         "state.mappedValue  // ${f(s.mappedValue)}",
     )
 }) { state, source, side ->
-    TemperatureDial(state = state, modifier = Modifier.size(side), valueRange = 16f..28f, fling = DialFling.Default, interactionSource = source, label = "Bedroom")
+    TubeDial(state = state, modifier = Modifier.size(side), fling = DialFling.Default, interactionSource = source, colors = tubeCodeColors, label = "Volume")
 }
 
 private fun colorsCode() = withCode(270f, code = { _ ->
@@ -577,10 +582,10 @@ private fun overshootLog() = withLog(270f, title = "overshoot", targets = listOf
 // ─── Topics ──────────────────────────────────────────────────────────────────
 
 private fun bannerItems(topic: String): List<Slot> = when (topic) {
-    "guides/introduction" -> listOf(introCode(), one(temperature("Studio")))
+    "guides/introduction" -> listOf(introCode(), one(tube("Brightness")))
     "guides/installation" -> listOf(one(material), installCode, one(progressGauge))
     "components/dial-basics" -> listOf(basicsCode(), one(fullCircle(0)))
-    "components/ready-made-dials" -> listOf(one(materialTinted(Blue500)), temperatureCode(), one(progressGauge))
+    "components/ready-made-dials" -> listOf(one(materialTinted(Blue500)), tubeCode(), one(progressGauge))
     "components/dial-colors", "reference/dial-colors" -> listOf(one(colored(1)), colorsCode(), one(colored(0)))
     "components/customization" -> listOf(ticksCode(), one(gradient()))
     "components/common-patterns" -> listOf(multiTurnCode(), one(gauge(2)))

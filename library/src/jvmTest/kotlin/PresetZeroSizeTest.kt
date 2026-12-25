@@ -24,7 +24,7 @@ class PresetZeroSizeTest {
     }
 
     @Test
-    fun temperatureDialAtZeroSize() = renderAtZero { TemperatureDial(label = "Room") }
+    fun tubeDialAtZeroSize() = renderAtZero { TubeDial(label = "Volume") }
 
     @Test
     fun materialDialAtZeroSize() = renderAtZero { MaterialDial() }
