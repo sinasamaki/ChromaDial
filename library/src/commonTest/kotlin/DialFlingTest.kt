@@ -3,8 +3,7 @@ package com.sinasamaki.chroma.dial
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,7 +40,7 @@ class DialFlingTest {
         }
 
     @Test
-    fun flingCarriesOnAndDecays() = runBlocking(FakeClock()) {
+    fun flingCarriesOnAndDecays() = runTest(FakeClock()) {
         val s = state(sweep = 3600f)
         var sawFlinging = false
         val job = async { s.release(100f, 400f) }
@@ -53,29 +52,29 @@ class DialFlingTest {
     }
 
     @Test
-    fun slowReleaseDoesNotFling() = runBlocking(FakeClock()) {
+    fun slowReleaseDoesNotFling() = runTest(FakeClock()) {
         val s = state()
         assertTrue(s.release(100f, 20f))
         assertEquals(100f, s.degree)
     }
 
     @Test
-    fun noFlingWhenDisabled() = runBlocking(FakeClock()) {
+    fun noFlingWhenDisabled() = runTest(FakeClock()) {
         val s = state(fling = null)
         assertTrue(s.release(100f, 2000f))
         assertEquals(100f, s.degree)
     }
 
     @Test
-    fun flingIntoEndCarriesIntoOvershoot() = runBlocking(FakeClock()) {
-        fun peakOvershoot(velocity: Float): Float = runBlocking(FakeClock()) {
+    fun flingIntoEndCarriesIntoOvershoot() = runTest(FakeClock()) {
+        suspend fun peakOvershoot(velocity: Float): Float {
             val s = state()
             var peak = 0f
             val job = async { s.release(100f, velocity) }
             while (job.isActive) { peak = maxOf(peak, s.overshootDegrees); yield() }
             assertEquals(270f, s.degree)
             assertEquals(0f, s.overshootDegrees, 0.01f)
-            peak
+            return peak
         }
         val slow = peakOvershoot(1500f)
         val fast = peakOvershoot(4000f)
@@ -84,14 +83,14 @@ class DialFlingTest {
     }
 
     @Test
-    fun flingSnapsToInterval() = runBlocking(FakeClock()) {
+    fun flingSnapsToInterval() = runTest(FakeClock()) {
         val s = state(sweep = 3600f, interval = 30f)
         s.release(100f, 500f)
         assertEquals(0f, s.degree % 30f)
     }
 
     @Test
-    fun animateToInterruptsFling() = runBlocking(FakeClock()) {
+    fun animateToInterruptsFling() = runTest(FakeClock()) {
         val s = state(sweep = 3600f)
         val fling = async { s.release(100f, 3000f) }
         repeat(5) { yield() }
