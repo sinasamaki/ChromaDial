@@ -31,7 +31,7 @@ fun showPreviewWindow() {
         AnimPreview("fling") { Previewer(definition = { FlingAnimation() }) }
         AnimPreview("preset_material") { Previewer(definition = { PresetMaterialAnimation() }) }
         AnimPreview("preset_progress_gauge") { Previewer(definition = { PresetProgressGaugeAnimation() }) }
-        AnimPreview("preset_temperature") { Previewer(definition = { PresetTemperatureAnimation() }) }
+        AnimPreview("preset_tube") { Previewer(definition = { PresetTubeAnimation() }) }
         AnimPreview("intro_arc_config") { Previewer(definition = { IntroArcConfigAnimation() }) }
         AnimPreview("intro_multi_ring") { Previewer(definition = { IntroMultiRingAnimation() }) }
         AnimPreview("basics_full_circle") { Previewer(definition = { BasicFullCircleAnimation() }) }

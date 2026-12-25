@@ -423,7 +423,7 @@ WebM files are saved to `docs/public/` (relative to the `:recordings` module wor
 | `LayoutGaugeAnimation.kt` | `layout_gauge.webm` | `reference/dial-layout.md` — Bottom-anchored gauge |
 | `FlingAnimation.kt` | `fling.webm` | `components/fling.md` |
 | `LoopAnimation.kt` | `basics_loop.webm` | `components/loop.md` |
-| `PresetAnimations.kt` | `preset_material.webm`, `preset_progress_gauge.webm`, `preset_temperature.webm` | `components/ready-made-dials.md`, and fallbacks for the live bento cards in `index.mdx` |
+| `PresetAnimations.kt` | `preset_material.webm`, `preset_progress_gauge.webm`, `preset_tube.webm` | `components/ready-made-dials.md`, and fallbacks for the live bento cards in `index.mdx` |
 | `HeroRingsAnimation.kt` | `hero_rings.webm` | Fallback for the live hero in `Hero.astro` |
 
 Every recording used in a docs page is now the fallback for a live demo of the same name.
@@ -458,8 +458,9 @@ an unbounded decay and wraps each frame, `calculateSnappedValue` treats the end 
 
 ## Ready-made dials
 
-`MaterialDial.kt`, `ProgressGaugeDial.kt`, `TemperatureDial.kt` in the library, ported from the
-samples of the same name. The founder decides which dials become presets; do not add more without
+`MaterialDial.kt`, `ProgressGaugeDial.kt`, `TubeDial.kt` in the library. Material and
+ProgressGauge are ported from the samples of the same name; `TubeDial` (formerly `TemperatureDial`)
+was ported from the old thermostat sample, and the `TubeDial.kt` sample now uses the preset itself. The founder decides which dials become presets; do not add more without
 asking. Docs: `components/ready-made-dials.md`.
 
 ## Web Module (Compose for Web docs visuals)
@@ -499,7 +500,7 @@ by the Kotlin/JS compiler: no `let`/`const`, and wrap statements in an IIFE. The
 `Hero.astro` still treats any uncaught error from the bundle as a crash and swaps every visual to its
 recording (they share one runtime), ignoring later ready signals.
 
-The home page bento cards are live `MaterialDial`, `ProgressGaugeDial` and `TemperatureDial`
+The home page bento cards are live `MaterialDial`, `ProgressGaugeDial` and `TubeDial`
 (`PresetVisuals.kt`), each in a `.live-visual` wrapper with its preset webm as the failure fallback. Each dial fills its card minus a 16dp inset. They use `data-fixed-size` too, a fixed 800px host clipped to the card, and run a gentle demo
 motion that pauses for 4s after any interaction.
 
@@ -552,7 +553,7 @@ Sample implementations are in individual files under `sample/src/commonMain/kotl
 - **TimerDial** (`TimerDial.kt`): Multi-rotation timer with ring overflow display
 - **AngleIndicatorDial** (`AngleIndicatorDial.kt`): Shows current angle with visual indicator
 - **NutritionGoalDial** (`NutritionGoalDial.kt`): Nested semi-circle dials
-- **TemperatureDial** (`TemperatureDial.kt`): Temperature control dial
+- **TubeDialSample** (`TubeDial.kt`): The ready-made `TubeDial` with one, two and four glow colors (volume, brightness, thermostat)
 - **CoffeeGrindSettingDial** (`CoffeeGrindSettingDial.kt`): Coffee grind setting selector
 - **VoiceRecorderDial** (`VoiceRecorderDial.kt`): Voice recorder control dial
 - **MinimalClock** (`MinimalClock.kt`): Clock-style dial with hour/minute rings

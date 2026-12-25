@@ -34,7 +34,7 @@ private val allAnimations: List<AnimationDefinition>
         HeroRingsAnimation(),
         PresetMaterialAnimation(),
         PresetProgressGaugeAnimation(),
-        PresetTemperatureAnimation(),
+        PresetTubeAnimation(),
     )
 
 // When [filter] is non-empty, only animations whose name is in the set are recorded.
